@@ -1,0 +1,14 @@
+node_modules/
+.data/
+.env
+.env.*
+!.env.example
+private/
+.vercel/
+.data-test/
+
+# Not needed to run the site; kept on this PC only
+client-doc/
+research/
+docs/
+.impeccable/

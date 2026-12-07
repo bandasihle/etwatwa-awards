@@ -3,7 +3,6 @@
 import { handle } from '../lib/app.js';
 
 export default function handler(req, res) {
-  res.setHeader("X-Seen-Url", encodeURI(req.url));
   const url = new URL(req.url, 'http://local');
   const p = url.searchParams.get('__p');
   if (p !== null) {

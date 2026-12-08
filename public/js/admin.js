@@ -361,7 +361,7 @@ async function logo() {
 }
 const x = (s) => esc(s);
 
-function graphicSvg({ mode, cat, event, opensAt, logoUrl, fontSrc }) {
+function graphicSvg({ mode, cat, event, voting, logoUrl, fontSrc }) {
   const W = 1080;
   const all = cat.nominees;
   const list = mode === 'leaders' ? all.slice(0, 5) : all.slice(0, 20);
@@ -398,7 +398,11 @@ function graphicSvg({ mode, cat, event, opensAt, logoUrl, fontSrc }) {
     }).join('');
   }
   const nameSize = cat.name.length > 26 ? 60 : 76;
-  const foot = mode === 'leaders' ? 'Vote free · one vote per category' : extra > 0 ? `And ${extra} more on the voting site` : opensAt ? `Voting opens ${new Intl.DateTimeFormat('en-ZA', { timeZone: 'Africa/Johannesburg', day: 'numeric', month: 'long' }).format(new Date(opensAt))}` : 'Voting opens soon';
+  const day = (iso) => new Intl.DateTimeFormat('en-ZA', { timeZone: 'Africa/Johannesburg', day: 'numeric', month: 'long' }).format(new Date(iso));
+  const when = voting.phase === 'open' ? (voting.closesAt ? `Vote now · closes ${day(voting.closesAt)}` : 'Voting is open now')
+    : voting.phase === 'closed' ? 'Voting has closed'
+      : voting.opensAt && new Date(voting.opensAt) > new Date(voting.now) ? `Voting opens ${day(voting.opensAt)}` : 'Voting opens soon';
+  const foot = mode === 'leaders' ? 'Vote free · one vote per category' : extra > 0 ? `And ${extra} more on the voting site` : when;
   return `<svg class="eg" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${W}" viewBox="0 0 ${W} ${W}">
     <defs><style>@font-face{font-family:A;src:url(${fontSrc}) format('woff2');font-weight:100 900;font-stretch:62% 125%}.eg text{font-family:A,sans-serif}</style></defs>
     <rect width="${W}" height="${W}" fill="#0b1530"/>
@@ -432,7 +436,7 @@ async function vGraphics(main) {
     const id = Number($('#gcat').value);
     const mode = $('#gmode').value;
     const cat = mode === 'leaders' ? resById.get(id) : cats.find((c) => c.id === id);
-    svg = graphicSvg({ mode, cat: cat || { name: '', nominees: [] }, event: o.settings.event_name, opensAt: o.voting.opensAt, logoUrl, fontSrc });
+    svg = graphicSvg({ mode, cat: cat || { name: '', nominees: [] }, event: o.settings.event_name, voting: o.voting, logoUrl, fontSrc });
     $('#gprev').innerHTML = svg;
   };
   $('#gcat').addEventListener('change', draw);

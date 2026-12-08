@@ -90,7 +90,8 @@ h1, h2, h3 { text-wrap: balance; }
 .btn.on-dark { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .4); }
 .btn.on-dark:hover { border-color: #fff; }
 .btn.sm { min-height: 40px; padding: 0 14px; font-size: 15px; border-radius: var(--r-sm); }
-.btn.block { width: 100%; }
+.btn.block { width: 100%; white-space: normal; text-align: center; line-height: 1.25; padding-top: 10px; padding-bottom: 10px; }
+.btn svg { flex-shrink: 0; }
 .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
 
 /* hero: their royal-blue stage, with the product moment rising from its bottom edge */

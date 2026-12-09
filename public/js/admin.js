@@ -73,7 +73,10 @@ const NAV = [
 
 function shell() {
   root.innerHTML = `<div class="shell">
-    <aside class="side">
+    <header class="mbar"><a class="brand" href="#overview"><img src="/img/logo-banner.webp" alt="Etwatwa TV"></a>
+      <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="side"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="l1" d="M4 7h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 17h16"/></svg></button></header>
+    <div class="scrim"></div>
+    <aside class="side" id="side">
       <a class="brand" href="/" target="_blank" rel="noopener"><img src="/img/logo-banner.webp" alt="Etwatwa TV"></a>
       <div class="sec-label">Awards admin</div>
       ${NAV.map(([k, l, i]) => `<a class="item" href="#${k}" data-view="${k}" title="${esc(l)}">${icon(i)}<span class="lbl">${esc(l)}</span>${k === 'votes' ? '<span class="count" id="flagcount" hidden></span>' : ''}</a>`).join('')}
@@ -81,6 +84,14 @@ function shell() {
     </aside>
     <main class="main" id="main"></main>
   </div>`;
+  const shellEl = root.querySelector('.shell'); const mbtn = root.querySelector('.mbar .menu-btn');
+  const setNav = (open) => { shellEl.classList.toggle('nav-open', open); document.body.classList.toggle('lock', open); mbtn.setAttribute('aria-expanded', String(open)); mbtn.setAttribute('aria-label', open ? 'Close menu' : 'Menu'); };
+  S.closeNav = () => setNav(false);
+  mbtn.addEventListener('click', () => setNav(!shellEl.classList.contains('nav-open')));
+  root.querySelector('.scrim').addEventListener('click', () => setNav(false));
+  root.querySelectorAll('.side a.item').forEach((a) => a.addEventListener('click', () => setNav(false)));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && shellEl.classList.contains('nav-open')) { setNav(false); mbtn.focus(); } });
+  matchMedia('(min-width: 900px)').addEventListener('change', (m) => { if (m.matches) setNav(false); });
   $('#logout').addEventListener('click', async () => { await api('/api/admin/logout', { method: 'POST', body: {} }); location.hash = ''; S.me = null; renderLogin(); });
 }
 

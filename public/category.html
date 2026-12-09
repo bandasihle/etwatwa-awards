@@ -12,13 +12,15 @@
 <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/site.css">
 <script type="module" src="/js/category.js"></script>
+<script type="module" src="/js/menu.js"></script>
 </head>
 <body>
 <a class="sr" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
   <a class="brand" href="/"><img src="/img/logo-banner.webp" alt="Etwatwa TV" width="89" height="36"><span>Entertainment Awards</span></a>
-  <nav class="nav" aria-label="Main"><a href="/" aria-current="page">Categories</a><a href="/results">Results</a><a href="/rules">Rules</a></nav>
+  <nav class="nav" id="nav" aria-label="Main"><a href="/" aria-current="page">Categories</a><a href="/results">Results</a><a href="/rules">Rules</a></nav>
   <div class="who"></div>
+  <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="l1" d="M4 7h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 17h16"/></svg></button>
 </div></header>
 
 <main id="main"><div class="wrap" id="view">

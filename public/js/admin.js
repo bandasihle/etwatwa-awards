@@ -37,7 +37,6 @@ async function renderLogin() {
   root.innerHTML = `<div class="login"><div class="login-card">
     <img src="/img/logo-banner.webp" alt="Etwatwa TV">
     <h1>Admin sign-in</h1>
-    <p>Only Google accounts on the Etwatwa TV admin list can open this page.</p>
     ${S.config.googleClientId ? '<div class="gbtn" id="gbtn"></div>' : ''}
     ${S.config.demo ? '<div class="actions"><button class="btn navy block" id="demo">Open the demo admin</button></div>' : ''}
     <p class="err" id="lerr" hidden></p>
@@ -102,7 +101,7 @@ async function route() {
   setActive();
 }
 
-const head = (no, title, sub, tools = '') => `<div class="page-head"><div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${tools ? `<div class="tools">${tools}</div>` : ''}</div>`;
+const head = (no, title, tools = '') => `<div class="page-head"><div><h1>${esc(title)}</h1></div>${tools ? `<div class="tools">${tools}</div>` : ''}</div>`;
 
 // ---------------- overview
 function hourlyChart(rows) {
@@ -134,7 +133,7 @@ async function vOverview(main) {
   const o = await api('/api/admin/overview');
   S.flags = o.flags;
   const p = phaseText(o.voting);
-  main.innerHTML = `${head('01', 'Overview', o.settings.event_name, `<a class="btn line sm" href="/api/admin/export.csv">${icon('download', 'sm')}Export results</a>`)}
+  main.innerHTML = `${head('01', 'Overview', `<a class="btn line sm" href="/api/admin/export.csv">${icon('download', 'sm')}Export results</a>`)}
     <div class="lockcard"><div><div class="st">${icon(p.icon)}${esc(p.title)}</div><p>${esc(p.sub)}</p></div><a class="btn gold sm" href="#lock">Change voting lock</a></div>
     <div class="stats panel">
       <div class="stat"><div class="k">Votes</div><div class="v">${fmtNum(o.totals.votes)}</div><div class="s">${fmtNum(o.totals.voided)} removed</div></div>
@@ -143,8 +142,8 @@ async function vOverview(main) {
       <div class="stat"><div class="k">Flags</div><div class="v">${fmtNum(o.flags)}</div><div class="s">${o.flags ? '<a href="#votes">Review now</a>' : 'Nothing unusual'}</div></div>
     </div>
     <div class="ov-grid">
-      <div class="panel"><div class="panel-head"><div><h2>Votes per hour</h2><p class="hint">Last 24 hours, South African time</p></div></div>${hourlyChart(o.hourly)}</div>
-      <div class="panel"><div class="panel-head"><div><h2>Leaders</h2><p class="hint">Top 3 per category · ${fmtNum(o.counts.categories)} categories, ${fmtNum(o.counts.nominees)} finalists</p></div></div>${leaderboard(o.results)}</div>
+      <div class="panel"><div class="panel-head"><div><h2>Votes per hour, last 24 hours</h2></div></div>${hourlyChart(o.hourly)}</div>
+      <div class="panel"><div class="panel-head"><div><h2>Leaders</h2></div></div>${leaderboard(o.results)}</div>
     </div>`;
   widths(main);
 }
@@ -155,9 +154,9 @@ let openCats = new Set();
 async function vFinalists(main) {
   const [cats, st] = await Promise.all([api('/api/admin/categories'), api('/api/admin/settings')]);
   const lockedAll = st.voting.open;
-  main.innerHTML = `${head('02', 'Categories and finalists', 'Add the finalists after nominations close. Everything locks when voting opens.',
+  main.innerHTML = `${head('02', 'Categories and finalists',
     `<button class="btn line sm" id="imp" ${lockedAll ? 'disabled' : ''}>${icon('upload', 'sm')}Import CSV</button><button class="btn navy sm" id="addcat" ${lockedAll ? 'disabled' : ''}>${icon('plus', 'sm')}Add category</button>`)}
-    ${lockedAll ? `<div class="banner">${icon('lock')}<span>Voting is open, so finalists are locked. Renaming a category is still allowed.</span></div>` : ''}
+    ${lockedAll ? `<div class="banner">${icon('lock')}<span>Voting is open, so finalists are locked.</span></div>` : ''}
     <input type="file" id="csvfile" accept=".csv,text/csv" hidden>
     <div id="catlist">${cats.map((c, i) => catBlock(c, i, cats.length, lockedAll)).join('')}</div>`;
 
@@ -222,11 +221,11 @@ function formSheet(title, fields, submitLabel, onSubmit) {
   return sheet;
 }
 
-const fld = (name, label, value = '', { max = 80, help = '', type = 'text', required = false, placeholder = '' } = {}) => `<div class="field"><label for="f-${name}">${esc(label)}</label><input class="input" id="f-${name}" name="${name}" type="${type}" maxlength="${max}" value="${esc(value)}" ${required ? 'required' : ''} placeholder="${esc(placeholder)}" autocomplete="off">${help ? `<span class="help">${esc(help)}</span>` : ''}</div>`;
+const fld = (name, label, value = '', { max = 80, type = 'text', required = false, placeholder = '' } = {}) => `<div class="field"><label for="f-${name}">${esc(label)}</label><input class="input" id="f-${name}" name="${name}" type="${type}" maxlength="${max}" value="${esc(value)}" ${required ? 'required' : ''} placeholder="${esc(placeholder)}" autocomplete="off"></div>`;
 
 function categorySheet(cat, done) {
   formSheet(cat ? 'Rename category' : 'Add category',
-    fld('name', 'Category name', cat?.name, { required: true }) + fld('blurb', 'Short description', cat?.blurb, { max: 140, help: 'One line shown under the name' }),
+    fld('name', 'Category name', cat?.name, { required: true }) + fld('blurb', 'Short description', cat?.blurb, { max: 140 }),
     cat ? 'Save' : 'Add category',
     async (d) => { if (cat) await api(`/api/admin/categories/${cat.id}`, { method: 'PATCH', body: d }); else { const c = await api('/api/admin/categories', { method: 'POST', body: d }); openCats.add(String(c.id)); } toast('Saved'); done(); });
 }
@@ -234,10 +233,10 @@ function categorySheet(cat, done) {
 function nomineeSheet(cat, n, done) {
   formSheet(n ? 'Edit finalist' : `Add finalist to ${cat.name}`,
     fld('display_name', 'Name or stage name', n?.display_name, { required: true })
-    + fld('tagline', 'Short description', n?.tagline, { help: 'For example the area, the genre or the business type' })
+    + fld('tagline', 'Area, genre or business type', n?.tagline)
     + fld('social_url', 'Social media link', n?.social_url, { max: 300, type: 'url', placeholder: 'https://' })
-    + fld('photo_url', 'Photo link', n?.photo_url, { max: 300, type: 'url', placeholder: 'https://', help: 'Optional. Without a photo the site shows their initials' })
-    + fld('phone', 'Phone or WhatsApp', n?.phone, { max: 30, type: 'tel', help: 'Only Etwatwa TV admins can see this. Stored encrypted' }),
+    + fld('photo_url', 'Photo link (optional)', n?.photo_url, { max: 300, type: 'url', placeholder: 'https://' })
+    + fld('phone', 'Phone or WhatsApp', n?.phone, { max: 30, type: 'tel' }),
     n ? 'Save' : 'Add finalist',
     async (d) => { if (n) await api(`/api/admin/nominees/${n.id}`, { method: 'PUT', body: d }); else await api('/api/admin/nominees', { method: 'POST', body: { ...d, category_id: cat.id } }); openCats.add(String(cat.id)); toast('Saved'); done(); });
 }
@@ -273,31 +272,31 @@ function importSheet(done) {
 async function vLock(main) {
   const { settings: s, voting: v } = await api('/api/admin/settings');
   const p = phaseText(v);
-  const radio = (name, val, cur, title, text, ic) => `<label class="mode"><input type="radio" name="${name}" value="${val}" ${cur === val ? 'checked' : ''}><b>${ic ? icon(ic, 'sm') : ''}${esc(title)}</b><span>${esc(text)}</span></label>`;
-  main.innerHTML = `${head('03', 'Voting lock', 'Voting stays locked until the date below. You can also lock or open it by hand.')}
+  const radio = (name, val, cur, title, ic) => `<label class="mode"><input type="radio" name="${name}" value="${val}" ${cur === val ? 'checked' : ''}><b>${ic ? icon(ic, 'sm') : ''}${esc(title)}</b></label>`;
+  main.innerHTML = `${head('03', 'Voting lock')}
     <div class="lockcard"><div><div class="st">${icon(p.icon)}${esc(p.title)}</div><p>${esc(p.sub)}</p></div></div>
     <form id="lockf">
-      <div class="panel"><h2>Lock mode</h2><p class="hint">Automatic is the normal setting. Use the other two only if plans change.</p>
+      <div class="panel"><h2>Lock mode</h2>
         <div class="modes mt16">
-          ${radio('lock_mode', 'auto', s.lock_mode, 'Automatic', 'Locked until the opening time, then opens by itself and closes at the closing time', 'clock')}
-          ${radio('lock_mode', 'locked', s.lock_mode, 'Locked', 'Nobody can vote, whatever the date. Finalists can still be edited', 'lock')}
-          ${radio('lock_mode', 'open', s.lock_mode, 'Open now', 'Voting is open straight away and finalists are locked', 'unlock')}
+          ${radio('lock_mode', 'auto', s.lock_mode, 'Automatic, follows the dates', 'clock')}
+          ${radio('lock_mode', 'locked', s.lock_mode, 'Locked', 'lock')}
+          ${radio('lock_mode', 'open', s.lock_mode, 'Open now', 'unlock')}
         </div>
       </div>
-      <div class="panel"><h2>Dates</h2><p class="hint">South African time (SAST)</p>
+      <div class="panel"><h2>Dates (SAST)</h2>
         <div class="form-grid two mt16">
-          <div class="field"><label for="opens">Voting opens</label><input class="input" type="datetime-local" id="opens" name="opens_at" value="${toInput(s.opens_at)}"><span class="help">Nominations close 17 December 2026</span></div>
-          <div class="field"><label for="closes">Voting closes</label><input class="input" type="datetime-local" id="closes" name="closes_at" value="${toInput(s.closes_at)}"><span class="help">Leave empty until Etwatwa TV confirms the date</span></div>
+          <div class="field"><label for="opens">Voting opens</label><input class="input" type="datetime-local" id="opens" name="opens_at" value="${toInput(s.opens_at)}"></div>
+          <div class="field"><label for="closes">Voting closes</label><input class="input" type="datetime-local" id="closes" name="closes_at" value="${toInput(s.closes_at)}"></div>
         </div>
       </div>
       <div class="panel"><h2>Results on the public site</h2>
         <div class="modes mt16">
-          ${radio('results_visibility', 'hidden', s.results_visibility, 'Hidden', 'Counts stay private until the ceremony', 'eyeOff')}
-          ${radio('results_visibility', 'top3', s.results_visibility, 'Top 3 only', 'Shows the order of the top three, without counts', 'trophy')}
-          ${radio('results_visibility', 'live', s.results_visibility, 'Live', 'Everyone can see the counts as votes come in', 'eye')}
+          ${radio('results_visibility', 'hidden', s.results_visibility, 'Hidden', 'eyeOff')}
+          ${radio('results_visibility', 'top3', s.results_visibility, 'Top 3, no counts', 'trophy')}
+          ${radio('results_visibility', 'live', s.results_visibility, 'Live counts', 'eye')}
         </div>
       </div>
-      <div class="panel"><h2>Event name</h2><div class="form-grid mt12">${fld('event_name', 'Shown on the site and in share messages', s.event_name, { required: true })}</div></div>
+      <div class="panel"><h2>Event name</h2><div class="form-grid mt12">${fld('event_name', 'Name', s.event_name, { required: true })}</div></div>
       <div class="save-bar"><button class="btn navy" type="submit">Save changes</button><span class="err" id="lerr2" hidden></span></div>
     </form>`;
   $('#lockf').addEventListener('submit', async (e) => {
@@ -319,13 +318,13 @@ async function vVotes(main, filter = {}) {
   const qs = new URLSearchParams(filter).toString();
   const r = await api(`/api/admin/votes${qs ? `?${qs}` : ''}`);
   S.flags = r.flags.length;
-  main.innerHTML = `${head('04', 'Votes and flags', `A flag means one connection cast ${r.threshold} or more votes in a category in 24 hours. Shared Wi-Fi can do this too, so check before removing.`)}
-    <div class="panel"><div class="panel-head"><div><h2>Flags</h2><p class="hint">${r.flags.length ? `${r.flags.length} to review` : 'Nothing unusual right now'}</p></div></div>
+  main.innerHTML = `${head('04', 'Votes and flags')}
+    <div class="panel"><div class="panel-head"><div><h2>Flags (${r.flags.length})</h2></div></div>
       ${r.flags.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Connection</th><th>Category</th><th class="num">Votes</th><th>Last vote</th><th></th></tr></thead><tbody>
         ${r.flags.map((f) => `<tr><td class="mono">${esc(f.ip_hash.slice(0, 10))}</td><td>${esc(f.category)}</td><td class="num num">${f.n}</td><td>${esc(fmtShort(f.last))}</td><td><button class="btn line sm" data-ip="${esc(f.ip_hash)}">Show votes</button></td></tr>`).join('')}
       </tbody></table></div>` : ''}
     </div>
-    <div class="panel"><div class="panel-head"><div><h2>Latest votes</h2><p class="hint">${filter.ip ? `Showing votes from connection ${esc(filter.ip.slice(0, 10))}` : 'Most recent 200'}</p></div>
+    <div class="panel"><div class="panel-head"><div><h2>${filter.ip ? `Votes from connection ${esc(filter.ip.slice(0, 10))}` : 'Latest votes'}</h2></div>
       <div class="row-tools">${filter.ip ? '<button class="btn line sm" id="clr">Show all</button>' : ''}</div></div>
       <div class="table-wrap"><table class="t"><thead><tr><th>Time</th><th>Category</th><th>Finalist</th><th>Voter</th><th>Connection</th><th>Device</th><th>Status</th><th></th></tr></thead><tbody>
       ${r.votes.map((v) => `<tr><td>${esc(fmtShort(v.created_at))}</td><td>${esc(v.category)}</td><td>${esc(v.nominee)}</td><td class="mono">${esc(v.voter)}</td><td class="mono">${esc((v.ip_hash || '').slice(0, 10))}</td><td>${esc(v.ua_family || '')}</td>
@@ -338,7 +337,7 @@ async function vVotes(main, filter = {}) {
   main.querySelectorAll('[data-ip]').forEach((b) => b.addEventListener('click', () => vVotes(main, { ip: b.dataset.ip })));
   $('#clr')?.addEventListener('click', () => vVotes(main));
   const reasonSheet = (id, restore) => formSheet(restore ? 'Restore this vote?' : 'Remove this vote?',
-    fld('reason', 'Reason', '', { required: true, max: 200, help: 'Saved in the audit log' }), restore ? 'Restore vote' : 'Remove vote',
+    fld('reason', 'Reason', '', { required: true, max: 200 }), restore ? 'Restore vote' : 'Remove vote',
     async (d) => { await api(`/api/admin/votes/${id}/${restore ? 'restore' : 'void'}`, { method: 'POST', body: d }); toast(restore ? 'Vote restored' : 'Vote removed'); again(); });
   main.querySelectorAll('[data-void]').forEach((b) => b.addEventListener('click', () => reasonSheet(b.dataset.void, false)));
   main.querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', () => reasonSheet(b.dataset.restore, true)));
@@ -420,12 +419,11 @@ function graphicSvg({ mode, cat, event, voting, logoUrl, fontSrc }) {
 async function vGraphics(main) {
   const [o, cats] = await Promise.all([api('/api/admin/overview'), api('/api/admin/categories')]);
   const resById = new Map(o.results.map((c) => [c.id, c]));
-  main.innerHTML = `${head('05', 'Facebook graphics', 'Square images in the Etwatwa TV style, ready to post.')}
+  main.innerHTML = `${head('05', 'Facebook graphics')}
     <div class="gfx">
       <div class="panel form-grid">
         <div class="field"><label for="gcat">Category</label><select class="input" id="gcat">${cats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
-        <div class="field"><label for="gmode">Image</label><select class="input" id="gmode"><option value="finalists">The finalists</option><option value="leaders">Leading the vote</option></select>
-          <span class="help">"Leading the vote" shows percentages, so post it only if results are public</span></div>
+        <div class="field"><label for="gmode">Image</label><select class="input" id="gmode"><option value="finalists">The finalists</option><option value="leaders">Leading the vote</option></select></div>
         <button class="btn gold block" id="gdl">${icon('download')}Download PNG</button>
       </div>
       <div class="preview" id="gprev"></div>
@@ -478,7 +476,7 @@ function detailText(a) {
 
 async function vAudit(main) {
   const rows = await api('/api/admin/audit');
-  main.innerHTML = `${head('06', 'Audit log', 'Every admin action, newest first. Entries cannot be edited or deleted.')}
+  main.innerHTML = `${head('06', 'Audit log')}
     <div class="panel"><div class="table-wrap"><table class="t"><thead><tr><th>Time</th><th>Admin</th><th>Action</th><th>Details</th></tr></thead><tbody>
     ${rows.map((a) => `<tr><td>${esc(fmtShort(a.at))}</td><td class="mono">${esc(a.actor)}</td><td>${esc(ACTIONS[a.action] || a.action)}</td><td>${esc(detailText(a))}</td></tr>`).join('') || '<tr><td colspan="4" class="hint">Nothing yet</td></tr>'}
     </tbody></table></div></div>`;

@@ -36,7 +36,6 @@ function render() {
     <div class="cat-head">
       <h1>${esc(cat.name)}</h1>
       ${cat.blurb ? `<p>${esc(cat.blurb)}</p>` : ''}
-      <p class="pos">Category ${cat.position} of ${cat.total} · ${cat.nominees.length} finalists</p>
     </div>
     ${notice()}
     <ol class="noms">
@@ -49,7 +48,7 @@ function render() {
             ${n.social_url ? `<a class="social" href="${esc(n.social_url)}" target="_blank" rel="noopener nofollow">${icon('external', 'sm')}${esc(host(n.social_url))}</a>` : ''}
           </div>
           ${action(n)}
-        </li>`).join('') : '<li class="muted">Finalists for this category are announced after nominations close.</li>'}
+        </li>`).join('') : '<li class="muted">No finalists yet</li>'}
     </ol>
     <nav class="pager" aria-label="Other categories">
       ${cat.prev ? `<a href="/category?c=${encodeURIComponent(cat.prev.slug)}"><span>${icon('left', 'sm')}Previous</span>${esc(cat.prev.name)}</a>` : '<span></span>'}

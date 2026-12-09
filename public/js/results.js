@@ -11,20 +11,16 @@ function setPill(text, live) {
     const v = a.state.voting;
     if (r.hidden) {
       setPill(v.phase === 'locked' ? 'Not open yet' : 'Hidden', false);
-      $('#res-sub').textContent = 'Vote counts for every category.';
       const locked = v.phase === 'locked';
       $('#res').innerHTML = `<div class="empty-state">
         <div class="ic">${icon(locked ? 'lock' : 'eyeOff')}</div>
         <h2>${locked ? 'Voting hasn\'t opened yet' : 'Results are revealed at the ceremony'}</h2>
-        <p>${locked ? (v.opensAt ? `Voting unlocks on ${esc(fmtDateTime(v.opensAt))}. Look through the finalists while you wait.` : 'Look through the finalists while you wait.')
-          : 'Etwatwa TV keeps the counts private until the winners are announced, so every finalist has a fair race to the end.'}</p>
+        ${locked && v.opensAt ? `<p>Voting opens ${esc(fmtDateTime(v.opensAt))}</p>` : ''}
         <p class="cta-row"><a class="btn navy" href="/">See the finalists</a></p></div>`;
       return;
     }
     const top3 = r.visibility === 'top3';
     setPill(v.phase === 'closed' ? 'Final' : 'Live', v.phase !== 'closed');
-    $('#res-sub').textContent = top3 ? 'The top three in each category, in order. Exact counts are revealed at the ceremony.'
-      : v.phase === 'closed' ? 'Voting has closed. These are the final counts.' : 'Counts update as votes come in. Refresh to see the latest.';
     $('#res').innerHTML = `<div class="res-grid">${r.categories.map((c) => {
       const max = Math.max(1, ...c.nominees.map((n) => n.votes || 0));
       return `<section class="res">

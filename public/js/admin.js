@@ -393,7 +393,7 @@ function graphicSvg({ mode, cat, event, voting, logoUrl, fontSrc }) {
       <text x="150" y="${y + 34}" font-weight="600" font-size="34" fill="#ffffff">${x(cut(n.display_name, 34))}</text>${right}${bar}</g>`;
     }).join('');
   } else {
-    // 7 to 20 finalists: two columns, filled top to bottom, then left to right
+    // 7+ finalists: first 20 in two columns, filled top to bottom, then left to right
     const perCol = Math.ceil(list.length / 2);
     const rowH = Math.min(72, Math.floor(510 / perCol));
     const box = Math.min(40, rowH - 14);

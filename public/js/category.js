@@ -10,12 +10,12 @@ function notice() {
   const mine = app.me.votes[cat.id];
   if (mine) {
     const n = cat.nominees.find((x) => x.id === mine);
-    return `<div class="notice ok">${icon('check')}<span>You voted for <b>${esc(n ? n.display_name : 'a finalist')}</b> in this category. Thank you.</span></div>`;
+    return `<div class="notice ok">${icon('check')}<span>You voted for <b>${esc(n ? n.display_name : 'a finalist')}</b> .</span></div>`;
   }
-  if (v.phase === 'open') return `<div class="notice">${icon('shield')}<span><b>Voting is open.</b> You have one free vote in this category${v.closesAt ? `, until ${esc(fmtDateTime(v.closesAt))}` : ''}.</span></div>`;
-  if (v.phase === 'closed') return `<div class="notice plain">${icon('lock')}<span><b>Voting has closed.</b> Winners are announced at the ceremony.</span></div>`;
+  if (v.phase === 'open') return `<div class="notice">${icon('shield')}<span><b>You have one free vote here</b>${v.closesAt ? `, until ${esc(fmtDateTime(v.closesAt))}` : ''}.</span></div>`;
+  if (v.phase === 'closed') return `<div class="notice plain">${icon('lock')}<span><b>Voting has closed.</b></span></div>`;
   const future = v.opensAt && new Date(v.opensAt) > new Date(v.now);
-  return `<div class="notice plain">${icon('lock')}<span><b>Voting is locked${future ? ` until ${esc(fmtDateTime(v.opensAt))}` : ''}.</b> Get to know the finalists now and come back to vote.</span></div>`;
+  return `<div class="notice plain">${icon('lock')}<span><b>You can vote${future ? ` from ${esc(fmtDateTime(v.opensAt))}` : ' soon'}.</b></span></div>`;
 }
 
 function action(n) {

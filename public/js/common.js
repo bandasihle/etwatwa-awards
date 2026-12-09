@@ -140,7 +140,7 @@ export function signIn(reason = 'Sign in to vote') {
     const { googleClientId, demo } = app.state;
     const sheet = openSheet(`
       <h2>${esc(reason)}</h2>
-      <p>We use your Google account only to make sure each person votes once per category. We never see your password and we don't keep your name or email.</p>
+      <p>Google only confirms it's you. We don't keep your name or email.</p>
       ${googleClientId ? '<div class="gbtn" id="gbtn"></div>' : ''}
       ${demo ? `
         <form id="demo-form" class="demo-form">
@@ -148,7 +148,7 @@ export function signIn(reason = 'Sign in to vote') {
           <input class="input" id="demo-name" maxlength="60" autocomplete="off" required placeholder="e.g. Thandi"></div>
           <div class="actions"><button class="btn navy block" type="submit">Continue</button></div>
         </form>` : ''}
-      ${!googleClientId && !demo ? '<p class="err">Sign-in is not set up yet.</p>' : ''}
+      ${!googleClientId && !demo ? `<p class="err">You can't sign in right now.</p>` : ''}
       <p class="err" id="sign-err" hidden></p>
       <p class="fine"><a href="/rules">Rules and privacy</a></p>`, { onClose: () => resolve(false) });
     const err = (m) => { const e = sheet.querySelector('#sign-err'); e.textContent = m; e.hidden = false; };
@@ -181,7 +181,7 @@ export async function startVote(category, nominee, onVoted) {
   const siteKey = app.state.turnstileSiteKey;
   const sheet = openSheet(`
     <h2>Confirm your vote</h2>
-    <p>You get one free vote in each category. Once it's in, it can't be changed.</p>
+    <p>You can't change it once it's in.</p>
     <div class="pick">${ballot(nominee, category.nominees.findIndex((x) => x.id === nominee.id) + 1, 48)}<div><small>${esc(category.name)}</small><b>${esc(nominee.display_name)}</b></div></div>
     ${siteKey ? '<div class="ts" id="ts"></div>' : ''}
     <p class="err" id="vote-err" hidden></p>
@@ -218,7 +218,7 @@ function showDone(r, category) {
   const sheet = openSheet(`
     <div class="done">${icon('check')}</div>
     <h2>Your vote is in</h2>
-    <p>Your vote for <b>${esc(r.nominee)}</b> in ${esc(r.category)} is in. Get your friends to vote too.</p>
+    <p>You voted for <b>${esc(r.nominee)}</b>. Ask your friends to vote too.</p>
     <div class="share">
       <a class="btn line" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">${icon('chat')}WhatsApp</a>
       <a class="btn line" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}">${icon('share')}Facebook</a>

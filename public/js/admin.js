@@ -25,7 +25,7 @@ const toInput = (iso) => {
 const fromInput = (v) => (v ? `${v}:00+02:00` : '');
 
 function phaseText(v) {
-  if (v.phase === 'open') return { icon: 'unlock', title: 'Voting is open', sub: v.closesAt ? `Closes ${fmtDateTime(v.closesAt)}` : 'No closing time set' };
+  if (v.phase === 'open') return { icon: 'unlock', title: 'Voting is open', sub: v.closesAt ? `Closes ${fmtDateTime(v.closesAt)}` : "You haven't set a closing time" };
   if (v.phase === 'closed') return { icon: 'lock', title: 'Voting has closed', sub: 'Results are frozen' };
   const future = v.opensAt && new Date(v.opensAt) > new Date(v.now);
   return { icon: 'lock', title: 'Voting is locked', sub: v.mode === 'auto' && future ? `Unlocks automatically ${fmtDateTime(v.opensAt)}` : 'Locked by an admin' };
@@ -156,7 +156,7 @@ async function vFinalists(main) {
   const lockedAll = st.voting.open;
   main.innerHTML = `${head('02', 'Categories and finalists',
     `<button class="btn line sm" id="imp" ${lockedAll ? 'disabled' : ''}>${icon('upload', 'sm')}Import CSV</button><button class="btn navy sm" id="addcat" ${lockedAll ? 'disabled' : ''}>${icon('plus', 'sm')}Add category</button>`)}
-    ${lockedAll ? `<div class="banner">${icon('lock')}<span>Voting is open, so finalists are locked.</span></div>` : ''}
+    ${lockedAll ? `<div class="banner">${icon('lock')}<span>You can't edit finalists while voting is open.</span></div>` : ''}
     <input type="file" id="csvfile" accept=".csv,text/csv" hidden>
     <div id="catlist">${cats.map((c, i) => catBlock(c, i, cats.length, lockedAll)).join('')}</div>`;
 
@@ -171,11 +171,11 @@ async function vFinalists(main) {
     try {
       if (act === 'up' || act === 'down') { await api(`/api/admin/categories/${id}/move`, { method: 'POST', body: { dir: act } }); reload(); }
       if (act === 'edit-cat') categorySheet(cat, reload);
-      if (act === 'vis') { await api(`/api/admin/categories/${id}`, { method: 'PATCH', body: { visible: !cat.visible } }); toast(cat.visible ? 'Category hidden from the public site' : 'Category is visible'); reload(); }
-      if (act === 'del-cat') confirmSheet(`Delete ${cat.name}?`, 'The category and its finalists are removed. This is written to the audit log.', 'Delete category', async () => { await api(`/api/admin/categories/${id}`, { method: 'DELETE' }); openCats.delete(id); reload(); });
+      if (act === 'vis') { await api(`/api/admin/categories/${id}`, { method: 'PATCH', body: { visible: !cat.visible } }); toast(cat.visible ? 'Hidden from voters' : 'Visible to voters'); reload(); }
+      if (act === 'del-cat') confirmSheet(`Delete ${cat.name}?`, "You'll remove its finalists too.", 'Delete category', async () => { await api(`/api/admin/categories/${id}`, { method: 'DELETE' }); openCats.delete(id); reload(); });
       if (act === 'add-nom') nomineeSheet(cat, null, reload);
       if (act === 'edit-nom') nomineeSheet(cat, cat.nominees.find((n) => String(n.id) === id), reload);
-      if (act === 'del-nom') { const n = cat.nominees.find((x) => String(x.id) === id); confirmSheet(`Remove ${n.display_name}?`, `They are removed from ${cat.name}.`, 'Remove finalist', async () => { await api(`/api/admin/nominees/${id}`, { method: 'DELETE' }); reload(); }); }
+      if (act === 'del-nom') { const n = cat.nominees.find((x) => String(x.id) === id); confirmSheet(`Remove ${n.display_name}?`, `You'll remove them from ${cat.name}.`, 'Remove finalist', async () => { await api(`/api/admin/nominees/${id}`, { method: 'DELETE' }); reload(); }); }
     } catch (x) { toast(x.message); }
   }));
 }
@@ -250,7 +250,7 @@ function confirmSheet(title, text, label, fn) {
 
 function importSheet(done) {
   const sheet = openSheet(`<h2>Import finalists from CSV</h2>
-    <p>Columns in this order: <b>category, name, description, social link, phone</b>. The category must match a name on this page. Duplicates are skipped.</p>
+    <p>Use these columns: <b>category, name, description, social link, phone</b>. Category names must match yours.</p>
     <div class="field"><label for="csvin">CSV file, up to 5 MB</label><input class="input" id="csvin" type="file" accept=".csv,text/csv"></div>
     <p class="err" id="ierr" hidden></p><div id="iout"></div>
     <div class="actions"><button class="btn navy block" id="go">Import</button><button class="btn ghost block" data-close>Close</button></div>`);
@@ -308,7 +308,7 @@ async function vLock(main) {
         toast('Saved'); vLock(main);
       } catch (x) { const el = $('#lerr2'); el.textContent = x.message; el.hidden = false; }
     };
-    if (d.lock_mode === 'open' && s.lock_mode !== 'open') confirmSheet('Open voting now?', 'People can start voting straight away, and finalists can no longer be edited.', 'Open voting', go);
+    if (d.lock_mode === 'open' && s.lock_mode !== 'open') confirmSheet('Open voting now?', "Voters can start right away, and you can't edit finalists after this.", 'Open voting', go);
     else go();
   });
 }

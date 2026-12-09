@@ -14,8 +14,8 @@ function setPill(text, live) {
       const locked = v.phase === 'locked';
       $('#res').innerHTML = `<div class="empty-state">
         <div class="ic">${icon(locked ? 'lock' : 'eyeOff')}</div>
-        <h2>${locked ? 'Voting hasn\'t opened yet' : 'Results are revealed at the ceremony'}</h2>
-        ${locked && v.opensAt ? `<p>Voting opens ${esc(fmtDateTime(v.opensAt))}</p>` : ''}
+        <h2>${locked ? 'Voting hasn\'t opened yet' : "You'll see the results at the ceremony"}</h2>
+        ${locked && v.opensAt ? `<p>You can vote from ${esc(fmtDateTime(v.opensAt))}</p>` : ''}
         <p class="cta-row"><a class="btn navy" href="/">See the finalists</a></p></div>`;
       return;
     }

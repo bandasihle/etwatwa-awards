@@ -181,7 +181,7 @@ test('CSV import adds finalists and reports skipped rows', async () => {
   assert.equal(r.body.added, 2);
   assert.equal(r.body.skipped.length, 1);
   const out = await a.call('GET', '/api/admin/export.csv');
-  assert.ok(out.body.includes('"\'=cmd()"'), 'formula injection is neutralised in exports');
+  assert.ok(out.body.includes('"\'=Cmd()"'), 'formula injection is neutralised in exports');
 });
 
 test('a saved opening date does nothing while an admin lock is on', async () => {

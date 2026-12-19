@@ -22,10 +22,10 @@ export const fmtDateTime = (iso) => new Intl.DateTimeFormat('en-ZA', { timeZone:
 export const fmtShort = (iso) => new Intl.DateTimeFormat('en-ZA', { timeZone: TZ, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
 export const fmtNum = (n) => new Intl.NumberFormat('en-ZA').format(n);
 
-// Finalists show their photo when Etwatwa TV adds one; otherwise their ballot number in the category.
+// Every finalist has a ballot number in the category; with a photo the number sits in the corner.
 export function ballot(n, num, size = '') {
   const sz = size ? ` s${size}` : '';
-  if (n.photo_url) return `<span class="ballot${sz}"><img src="${esc(n.photo_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`;
+  if (n.photo_url) return `<span class="ballot${sz} has-photo" aria-label="Number ${num}"><img src="${esc(n.photo_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"><b>${num}</b></span>`;
   return `<span class="ballot${sz}" aria-label="Number ${num}">${num}</span>`;
 }
 

@@ -31,7 +31,8 @@ try {
   const v = votingState(await getSettings());
   console.log(`Database: ${process.env.DATABASE_URL ? 'PRODUCTION (DATABASE_URL)' : 'local'} · voting ${v.phase} (mode ${v.mode})`);
   const cats = await q('select id, slug, name from categories');
-  const find = (name) => { const k = name.trim().toLowerCase(); return cats.find((c) => c.name.toLowerCase() === k || c.slug === slugify(name)); };
+  // Match on the visible name only: admins rename categories, so a slug can belong to a different category now.
+  const find = (name) => { const k = name.trim().toLowerCase(); return cats.find((c) => c.name.trim().toLowerCase() === k); };
   const byCat = new Map();
   for (const r of rows) { const c = clean(r[0], 80); if (c && clean(r[1], 80)) byCat.set(c, (byCat.get(c) || 0) + 1); }
   const plan = [...byCat].map(([name, n]) => ({ category: name, finalists: n, exists: Boolean(find(name)) }));
@@ -45,7 +46,9 @@ try {
     for (const name of byCat.keys()) {
       if (find(name)) continue;
       const seed = CATEGORIES.find((c) => c[1].toLowerCase() === name.toLowerCase());
-      const [c] = await q('insert into categories(slug, name, blurb, sort) values ($1, $2, $3, $4) returning id, slug, name', [seed ? seed[0] : slugify(name), name, seed ? seed[2] : '', ++sort]);
+      let slug = seed ? seed[0] : slugify(name);
+      if (cats.some((c) => c.slug === slug)) slug = `${slug}-${Date.now().toString(36)}`;
+      const [c] = await q('insert into categories(slug, name, blurb, sort) values ($1, $2, $3, $4) returning id, slug, name', [slug, name, seed ? seed[2] : '', ++sort]);
       cats.push(c); created++;
     }
     for (const r of rows) {

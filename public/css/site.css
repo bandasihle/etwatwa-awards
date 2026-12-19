@@ -191,6 +191,8 @@ h1, h2, h3 { text-wrap: balance; }
 /* ballot number, used where a photo is missing */
 .ballot { flex: none; width: 56px; height: 56px; border-radius: var(--r); display: grid; place-items: center; background: var(--gold); color: var(--navy); font-weight: 600; font-stretch: 112%; font-size: 26px; line-height: 1; overflow: hidden; }
 .ballot img { width: 100%; height: 100%; object-fit: cover; }
+.ballot.has-photo { position: relative; }
+.ballot.has-photo b { position: absolute; right: 0; bottom: 0; min-width: 22px; padding: 2px 5px; border-top-left-radius: 8px; background: var(--gold); color: var(--navy); font-size: 13px; line-height: 1.2; text-align: center; }
 .ballot.s48 { width: 48px; height: 48px; font-size: 22px; }
 .ballot.s40 { width: 40px; height: 40px; font-size: 19px; border-radius: 10px; }
 

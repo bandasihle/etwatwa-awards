@@ -1,4 +1,4 @@
-import { esc, icon, ballot, fmtNum, fmtDateTime, fmtShort, openSheet, closeSheet, toast, $ } from './common.js';
+import { esc, icon, ballot, fmtNum, fmtDateTime, fmtShort, openSheet, closeSheet, toast, rand, $ } from './common.js';
 
 const root = $('#root');
 const S = { me: null, csrf: '', config: null, view: 'overview', flags: 0 };
@@ -66,6 +66,7 @@ const NAV = [
   ['overview', 'Overview', 'dashboard'],
   ['finalists', 'Categories and finalists', 'users'],
   ['lock', 'Voting lock', 'lock'],
+  ['payments', 'Payments', 'wallet'],
   ['votes', 'Votes and flags', 'flag'],
   ['graphics', 'Facebook graphics', 'image'],
   ['audit', 'Audit log', 'history'],
@@ -79,7 +80,7 @@ function shell() {
     <aside class="side" id="side">
       <a class="brand" href="/" target="_blank" rel="noopener"><img src="/img/logo-banner.webp" alt="Etwatwa TV"></a>
       <div class="sec-label">Awards admin</div>
-      ${NAV.map(([k, l, i]) => `<a class="item" href="#${k}" data-view="${k}" title="${esc(l)}">${icon(i)}<span class="lbl">${esc(l)}</span>${k === 'votes' ? '<span class="count" id="flagcount" hidden></span>' : ''}</a>`).join('')}
+      ${NAV.map(([k, l, i]) => `<a class="item" href="#${k}" data-view="${k}" title="${esc(l)}">${icon(i)}<span class="lbl">${esc(l)}</span>${k === 'votes' ? '<span class="count" id="flagcount" hidden></span>' : ''}${k === 'payments' ? '<span class="count" id="paycount" hidden></span>' : ''}</a>`).join('')}
       <div class="me"><span class="email">${esc(S.me.email)}</span><a class="site-link" href="/" target="_blank" rel="noopener">Open public site</a><button type="button" id="logout">${icon('logout', 'sm')}Sign out</button></div>
     </aside>
     <main class="main" id="main"></main>
@@ -100,6 +101,8 @@ function setActive() {
   root.querySelectorAll('[data-view][aria-current]').forEach((a) => a.setAttribute('aria-current', 'page'));
   const fc = $('#flagcount');
   if (fc) { fc.hidden = !S.flags; fc.textContent = S.flags; }
+  const pc = $('#paycount');
+  if (pc) { pc.hidden = !S.pending; pc.textContent = S.pending; }
 }
 
 async function route() {
@@ -142,7 +145,7 @@ const widths = (el) => el.querySelectorAll('.fill[data-w]').forEach((f) => { f.s
 
 async function vOverview(main) {
   const o = await api('/api/admin/overview');
-  S.flags = o.flags;
+  S.flags = o.flags; S.pending = o.paid.pending;
   const p = phaseText(o.voting);
   main.innerHTML = `${head('01', 'Overview', `<a class="btn line sm" href="/api/admin/export.csv">${icon('download', 'sm')}Export results</a>`)}
     <div class="lockcard"><div><div class="st">${icon(p.icon)}${esc(p.title)}</div><p>${esc(p.sub)}</p></div><a class="btn gold sm" href="#lock">Change voting lock</a></div>
@@ -151,6 +154,11 @@ async function vOverview(main) {
       <div class="stat"><div class="k">Voters</div><div class="v">${fmtNum(o.totals.voters)}</div><div class="s">Unique Google accounts</div></div>
       <div class="stat"><div class="k">Last hour</div><div class="v">${fmtNum(o.totals.last_hour)}</div><div class="s">Votes since ${esc(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(Date.now() - 3600000)))}</div></div>
       <div class="stat"><div class="k">Flags</div><div class="v">${fmtNum(o.flags)}</div><div class="s">${o.flags ? '<a href="#votes">Review now</a>' : 'Nothing unusual'}</div></div>
+    </div>
+    <div class="stats panel paid">
+      <div class="stat"><div class="k">Paid votes</div><div class="v">${fmtNum(o.paid.votes)}</div><div class="s">Approved</div></div>
+      <div class="stat"><div class="k">Money in</div><div class="v">${rand(o.paid.cents / 100)}</div><div class="s">Approved payments</div></div>
+      <div class="stat"><div class="k">Waiting</div><div class="v">${fmtNum(o.paid.pending)}</div><div class="s">${o.paid.pending ? '<a href="#payments">Check payments</a>' : 'Nothing to check'}</div></div>
     </div>
     <div class="ov-grid">
       <div class="panel"><div class="panel-head"><div><h2>Votes per hour, last 24 hours</h2></div></div>${hourlyChart(o.hourly)}</div>
@@ -354,6 +362,66 @@ async function vVotes(main, filter = {}) {
   main.querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', () => reasonSheet(b.dataset.restore, true)));
 }
 
+// ---------------- payments (PayShap, matched by hand in the bank app)
+const PAY_TABS = [['pending', 'Waiting'], ['approved', 'Counted'], ['rejected', 'Not counted'], ['cancelled', 'Cancelled by voter']];
+
+async function vPayments(main, filter = { status: 'pending' }) {
+  const qs = new URLSearchParams(filter).toString();
+  const [r, st] = await Promise.all([api(`/api/admin/orders?${qs}`), api('/api/admin/settings')]);
+  const s = st.settings;
+  S.pending = r.counts.pending || 0;
+  const searching = Boolean(filter.ref);
+  const actions = (o) => {
+    if (o.status === 'pending') return `<button class="btn gold sm" data-approve="${o.id}">${icon('check', 'sm')}Approve</button><button class="btn line sm" data-reject="${o.id}">Reject</button>`;
+    if (o.status === 'approved') return `<button class="btn ghost sm" data-reverse="${o.id}">${icon('undo', 'sm')}Reverse</button>`;
+    return '';
+  };
+  const pill = { pending: '<span class="pill gold">Waiting</span>', approved: '<span class="pill ok">Counted</span>', rejected: '<span class="pill bad">Not counted</span>', cancelled: '<span class="pill">Cancelled</span>' };
+  main.innerHTML = `${head('05', 'Payments')}
+    ${s.paid_mode === 'on' ? '' : `<div class="lockcard"><div><div class="st">${icon('lock')}Paid votes are off</div><p>Voters only see the free vote. Switch paid votes on in the PayShap settings below.</p></div></div>`}
+    <div class="panel"><div class="panel-head"><div><h2>${searching ? `Search: ${esc(filter.ref)}` : 'Payments'}</h2></div>
+      <form class="row-tools" id="refsearch"><input class="input sm" name="ref" placeholder="Reference, e.g. ET7K3Q9A" value="${esc(filter.ref || '')}" maxlength="12" autocomplete="off" aria-label="Search by reference"><button class="btn line sm" type="submit">${icon('search', 'sm')}Find</button></form></div>
+      <div class="tabs" role="tablist">${PAY_TABS.map(([k, l]) => `<button type="button" role="tab" class="tab" data-tab="${k}" aria-selected="${!searching && filter.status === k}">${esc(l)}<span>${fmtNum(r.counts[k] || 0)}</span></button>`).join('')}</div>
+      <div class="table-wrap"><table class="t paycards"><thead><tr><th>Time</th><th>Reference</th><th class="num">Amount</th><th class="num">Votes</th><th>Finalist</th><th>Category</th><th>Status</th><th></th></tr></thead><tbody>
+      ${r.orders.map((o) => `<tr><td data-l="Time">${esc(fmtShort(o.created_at))}</td><td class="c-ref"><b class="ref">${esc(o.ref)}</b></td><td class="num c-amt" data-l="Amount">${rand(o.amount_cents / 100)}</td><td class="num" data-l="Votes">${o.votes}</td><td data-l="Finalist">${esc(o.nominee)}</td><td data-l="Category">${esc(o.category)}</td>
+        <td data-l="Status">${pill[o.status] || esc(o.status)}${o.note ? `<div class="why">${esc(o.note)}</div>` : ''}${o.decided_by && o.decided_by !== 'voter' ? `<div class="why">${esc(o.decided_by)}</div>` : ''}</td>
+        <td class="c-act"><div class="row-tools">${actions(o)}</div></td></tr>`).join('') || `<tr><td colspan="8" class="hint">${searching ? 'No payment with that reference' : 'Nothing here'}</td></tr>`}
+      </tbody></table></div>
+    </div>
+    <form class="panel" id="payf"><h2>PayShap settings</h2>
+      <div class="modes two mt16">
+        <label class="mode"><input type="radio" name="paid_mode" value="off" ${s.paid_mode !== 'on' ? 'checked' : ''}><b>${icon('lock', 'sm')}Paid votes off</b></label>
+        <label class="mode"><input type="radio" name="paid_mode" value="on" ${s.paid_mode === 'on' ? 'checked' : ''}><b>${icon('wallet', 'sm')}Paid votes on</b></label>
+      </div>
+      <div class="form-grid two mt16">
+        ${fld('payshap_id', 'ShapID voters pay to', s.payshap_id, { max: 60, placeholder: '0821234567@bank' })}
+        ${fld('payshap_name', 'Account name voters will see', s.payshap_name, { max: 60, placeholder: 'Etwatwa TV' })}
+      </div>
+      <div class="save-bar"><button class="btn navy" type="submit">Save PayShap settings</button><span class="err" id="perr" hidden></span></div>
+    </form>`;
+  setActive();
+  const again = () => vPayments(main, filter);
+  main.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => vPayments(main, { status: b.dataset.tab })));
+  $('#refsearch').addEventListener('submit', (e) => { e.preventDefault(); const ref = e.target.ref.value.trim(); vPayments(main, ref ? { ref } : { status: 'pending' }); });
+  const find = (id) => r.orders.find((o) => String(o.id) === String(id));
+  main.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', () => {
+    const o = find(b.dataset.approve);
+    confirmSheet(`Approve ${o.ref}?`, `${rand(o.amount_cents / 100)} received in the bank app with reference ${o.ref}. This adds ${o.votes} votes for ${o.nominee}.`, `Approve and add ${o.votes} votes`,
+      async () => { await api(`/api/admin/orders/${o.id}`, { method: 'POST', body: { action: 'approve' } }); toast(`${o.votes} votes added for ${o.nominee}`); again(); });
+  }));
+  const reasonSheet = (o, action) => formSheet(action === 'reverse' ? `Reverse ${o.ref}?` : `Reject ${o.ref}?`,
+    fld('note', 'Reason', '', { required: true, max: 200, placeholder: action === 'reverse' ? 'Payment bounced' : 'No payment with this reference' }),
+    action === 'reverse' ? `Remove ${o.votes} votes` : 'Reject payment',
+    async (d) => { await api(`/api/admin/orders/${o.id}`, { method: 'POST', body: { action, note: d.note } }); toast(action === 'reverse' ? 'Votes removed' : 'Payment rejected'); again(); });
+  main.querySelectorAll('[data-reject]').forEach((b) => b.addEventListener('click', () => reasonSheet(find(b.dataset.reject), 'reject')));
+  main.querySelectorAll('[data-reverse]').forEach((b) => b.addEventListener('click', () => reasonSheet(find(b.dataset.reverse), 'reverse')));
+  $('#payf').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target).entries());
+    try { await api('/api/admin/settings', { method: 'PUT', body: d }); toast('Saved'); again(); } catch (x) { const el = $('#perr'); el.textContent = x.message; el.hidden = false; }
+  });
+}
+
 // ---------------- graphics
 let logoData = '';
 let fontData = '';
@@ -471,11 +539,12 @@ async function vGraphics(main) {
 }
 
 // ---------------- audit
-const ACTIONS = { 'admin.login': 'Signed in', 'category.create': 'Added category', 'category.update': 'Edited category', 'category.move': 'Moved category', 'category.delete': 'Deleted category', 'nominee.create': 'Added finalist', 'nominee.update': 'Edited finalist', 'nominee.delete': 'Removed finalist', 'nominee.import': 'Imported CSV', 'settings.update': 'Changed settings', 'vote.void': 'Removed vote', 'vote.restore': 'Restored vote', 'results.export': 'Exported results' };
+const ACTIONS = { 'admin.login': 'Signed in', 'category.create': 'Added category', 'category.update': 'Edited category', 'category.move': 'Moved category', 'category.delete': 'Deleted category', 'nominee.create': 'Added finalist', 'nominee.update': 'Edited finalist', 'nominee.delete': 'Removed finalist', 'nominee.import': 'Imported CSV', 'settings.update': 'Changed settings', 'vote.void': 'Removed vote', 'vote.restore': 'Restored vote', 'results.export': 'Exported results', 'order.approve': 'Approved payment', 'order.reject': 'Rejected payment', 'order.reverse': 'Reversed payment' };
 
 function detailText(a) {
   const d = a.detail || {};
   if (a.action === 'settings.update') return Object.entries(d).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v.before || '—'} → ${v.after || '—'}`).join(' · ');
+  if (d.ref) return `${d.ref} · R${d.rand} · ${d.votes} votes${d.reason ? ` · ${d.reason}` : ''}`;
   if (d.reason) return `Reason: ${d.reason}`;
   if (d.name) return d.name;
   if (a.action === 'nominee.import') return `${d.added} added, ${d.skipped} skipped`;
@@ -493,7 +562,7 @@ async function vAudit(main) {
     </tbody></table></div></div>`;
 }
 
-const VIEWS = { overview: vOverview, finalists: vFinalists, lock: vLock, votes: vVotes, graphics: vGraphics, audit: vAudit };
+const VIEWS = { overview: vOverview, finalists: vFinalists, lock: vLock, payments: vPayments, votes: vVotes, graphics: vGraphics, audit: vAudit };
 
 async function start() {
   try {

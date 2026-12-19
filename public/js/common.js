@@ -229,3 +229,79 @@ function showDone(r, category) {
     </div>`);
   return sheet;
 }
+
+// ---------- paid votes (PayShap)
+export const rand = (n) => `R${new Intl.NumberFormat('en-ZA', { maximumFractionDigits: 2 }).format(n)}`;
+
+async function copy(text, btn) {
+  try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast(text); }
+  btn?.blur();
+}
+
+// Sign in if needed → choose a bundle and confirm 18+ → order with a reference → payment details.
+export async function buyVotes(category, nominee, onChange) {
+  const paid = app.state.paid;
+  if (!paid?.enabled) return;
+  if (!app.me.signedIn) {
+    const ok = await signIn(`Sign in to buy votes for ${nominee.display_name}`);
+    if (!ok) return;
+    onChange?.();
+  }
+  const sheet = openSheet(`
+    <h2>Buy votes</h2>
+    <div class="pick">${ballot(nominee, category.nominees.findIndex((x) => x.id === nominee.id) + 1, 48)}<div><small>${esc(category.name)}</small><b>${esc(nominee.display_name)}</b></div></div>
+    <form id="buy-form">
+      <fieldset class="bundles"><legend>Choose a bundle</legend>
+        ${paid.bundles.map((b, i) => `<label class="bundle"><input type="radio" name="bundle" value="${esc(b.key)}" ${i === 1 ? 'checked' : ''}><span class="b-votes">${b.votes} votes</span><span class="b-price">${rand(b.rand)}</span></label>`).join('')}
+      </fieldset>
+      <label class="check"><input type="checkbox" name="adult" required><span>I'm 18 or older and I accept the <a href="/rules#paid" target="_blank" rel="noopener">paid vote rules</a></span></label>
+      <p class="err" id="buy-err" hidden></p>
+      <div class="actions">
+        <button class="btn gold block" type="submit">Get payment details</button>
+        <button class="btn ghost block" type="button" data-close>Cancel</button>
+      </div>
+    </form>`);
+  sheet.querySelector('#buy-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target; const btn = f.querySelector('[type=submit]'); const err = sheet.querySelector('#buy-err');
+    btn.disabled = true; err.hidden = true;
+    try {
+      const o = await api('/api/orders', { method: 'POST', body: { categoryId: category.id, nomineeId: nominee.id, bundle: f.bundle.value, adult: f.adult.checked } });
+      app.me = await api('/api/me');
+      showPayment(o, onChange);
+      onChange?.();
+    } catch (x) { err.textContent = x.message; err.hidden = false; btn.disabled = false; }
+  });
+}
+
+export function showPayment(o, onChange) {
+  const payshapId = o.payshapId || app.state.paid?.payshapId || '';
+  const payshapName = o.payshapName || app.state.paid?.payshapName || '';
+  const amount = o.amount ?? o.amount_cents / 100;
+  const sheet = openSheet(`
+    <h2>Pay ${rand(amount)} with PayShap</h2>
+    <p>Your ${o.votes} votes for <b>${esc(o.nominee)}</b> count once Etwatwa TV sees your payment.</p>
+    <dl class="paybox">
+      <div><dt>Pay to ShapID</dt><dd><b>${esc(payshapId)}</b><button class="btn line sm" type="button" data-copy="${esc(payshapId)}">${icon('copy', 'sm')}Copy</button></dd></div>
+      ${payshapName ? `<div><dt>Account name</dt><dd><b>${esc(payshapName)}</b></dd></div>` : ''}
+      <div><dt>Amount</dt><dd><b>${rand(amount)}</b></dd></div>
+      <div class="ref"><dt>Reference</dt><dd><b>${esc(o.ref)}</b><button class="btn line sm" type="button" data-copy="${esc(o.ref)}">${icon('copy', 'sm')}Copy</button></dd></div>
+    </dl>
+    <ol class="paysteps">
+      <li>Open your banking app and choose <b>PayShap</b>.</li>
+      <li>Pay <b>${rand(amount)}</b> to the ShapID above.</li>
+      <li>Type the reference <b>${esc(o.ref)}</b> exactly. Without it we can't match your payment.</li>
+    </ol>
+    <div class="actions">
+      <button class="btn navy block" type="button" data-close>I've paid</button>
+      <button class="btn ghost block" type="button" id="cancel-order">Cancel this order</button>
+    </div>`);
+  sheet.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copy(b.dataset.copy, b)));
+  sheet.querySelector('#cancel-order').addEventListener('click', async () => {
+    try {
+      await api(`/api/orders/${encodeURIComponent(o.ref)}/cancel`, { method: 'POST', body: {} });
+      app.me = await api('/api/me');
+      closeSheet(); toast('Order cancelled'); onChange?.();
+    } catch (x) { toast(x.message); }
+  });
+}

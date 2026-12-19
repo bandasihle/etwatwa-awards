@@ -152,3 +152,31 @@ textarea.input { height: auto; padding: 10px 12px; min-height: 90px; }
   .stat .v { font-size: 26px; }
   .lockcard { padding: 16px; }
 }
+
+/* payments */
+@media (min-width: 900px) { .stats.paid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 899px) { .stats.paid .stat:nth-child(3) { grid-column: 1 / -1; border-left: 0; } }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); margin: 4px 0 8px; }
+.tab { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 10px 12px; font: inherit; font-size: 15px; font-weight: 500; color: var(--t2); cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.tab span { font-size: 13px; font-weight: 600; background: var(--raised); color: var(--t2); border-radius: 4px; padding: 1px 6px; }
+.tab[aria-selected="true"] { color: var(--t1); border-bottom-color: var(--navy); font-weight: 600; }
+.tab:hover { color: var(--t1); }
+table.t b.ref { font-family: var(--code); font-size: 15px; font-weight: 600; letter-spacing: .04em; color: var(--t1); }
+table.t .why { font-size: 13px; color: var(--t2); margin-top: 4px; max-width: 26ch; }
+.input.sm { min-height: 40px; width: 220px; max-width: 100%; }
+@media (min-width: 900px) { .modes.two { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 719px) {
+  table.paycards, table.paycards tbody { display: block; min-width: 0; }
+  table.paycards thead { display: none; }
+  table.paycards tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  table.paycards td { display: flex; justify-content: space-between; gap: 12px; padding: 0; border: 0; text-align: left; grid-column: 1 / -1; }
+  table.paycards td[data-l]::before { content: attr(data-l); color: var(--t2); font-weight: 400; }
+  table.paycards td.c-ref { grid-column: 1; grid-row: 1; }
+  table.paycards td.c-ref b.ref { font-size: 18px; }
+  table.paycards td.c-amt { grid-column: 2; grid-row: 1; font-weight: 600; font-size: 18px; }
+  table.paycards td.c-amt::before { display: none; }
+  table.paycards td.c-act { margin-top: 8px; }
+  table.paycards td.c-act .row-tools { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  table.paycards td.c-act .btn { width: 100%; }
+  table.paycards td .why { text-align: right; }
+}

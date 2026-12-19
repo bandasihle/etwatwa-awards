@@ -50,11 +50,14 @@ async function adminClient() {
   return a;
 }
 
-test('22 categories with sample finalists, voting locked until 17 December', async () => {
+test('22 categories with sample finalists; opening time is 17 December; an admin lock holds voting shut', async () => {
   const c = client();
+  assert.equal((await c.call('GET', '/api/state')).body.voting.opensAt, '2026-12-16T22:00:00.000Z');
+  const a = await adminClient();
+  await a.call('PUT', '/api/admin/settings', { lock_mode: 'locked' });
   const s = await c.call('GET', '/api/state');
   assert.equal(s.body.voting.phase, 'locked');
-  assert.equal(s.body.voting.opensAt, '2026-12-16T22:00:00.000Z');
+  assert.equal(s.body.paid.enabled, false);
   const cats = await c.call('GET', '/api/categories');
   assert.equal(cats.body.length, 22);
   assert.ok(cats.body.every((x) => x.nominees.length >= 3));
@@ -192,4 +195,102 @@ test('closing time after opening; bad settings refused', async () => {
 test('forged session cookie is ignored', async () => {
   const r = await fetch(base + '/api/me', { headers: { cookie: 'ev_v=eyJ0IjoidiIsInZpZCI6IngiLCJleHAiOjk5OTk5OTk5OTk5OTl9.AAAA' } });
   assert.equal((await r.json()).signedIn, false);
+});
+
+// ---------- paid votes (PayShap, approved by an admin)
+async function paidSetup() {
+  resetLimits();
+  const a = await adminClient();
+  const r = await a.call('PUT', '/api/admin/settings', { lock_mode: 'open', results_visibility: 'live', paid_mode: 'on', payshap_id: '0825550123@testbank', payshap_name: 'Etwatwa TV' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  return a;
+}
+
+test('paid votes need a ShapID before they can be switched on, and stay off while voting is locked', async () => {
+  const a = await adminClient();
+  await a.call('PUT', '/api/admin/settings', { paid_mode: 'off', payshap_id: '' });
+  assert.equal((await a.call('PUT', '/api/admin/settings', { paid_mode: 'on' })).status, 400);
+  assert.equal((await a.call('PUT', '/api/admin/settings', { payshap_id: 'bad id<script>' })).status, 400);
+  await a.call('PUT', '/api/admin/settings', { lock_mode: 'locked', paid_mode: 'on', payshap_id: '0825550123@testbank' });
+  const st = (await client().call('GET', '/api/state')).body;
+  assert.equal(st.paid.enabled, false);
+  assert.equal(st.paid.payshapId, '', 'ShapID is not shown while paid votes are off');
+});
+
+test('an order gets a reference; votes count only after an admin approves it', async () => {
+  const a = await paidSetup();
+  const v = client();
+  assert.equal((await v.call('POST', '/api/orders', { categoryId: 1, nomineeId: 1, bundle: 'b12', adult: true })).status, 401);
+  await v.call('POST', '/api/auth/demo', { name: 'paid-1' });
+  const cat = (await v.call('GET', '/api/categories/best-choir-of-the-year')).body;
+  const nom = cat.nominees[2];
+  assert.equal((await v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: nom.id, bundle: 'b12' })).status, 400, '18+ tick is required');
+  assert.equal((await v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: nom.id, bundle: 'free', adult: true })).status, 400);
+  const o = await v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: nom.id, bundle: 'b12', adult: true, amount: 1 });
+  assert.equal(o.status, 200);
+  assert.match(o.body.ref, /^ET[2-9A-HJKMNP-Z]{6}$/);
+  assert.equal(o.body.amount, 20, 'price comes from the server, not the browser');
+  assert.equal(o.body.votes, 12);
+  assert.equal(o.body.payshapId, '0825550123@testbank');
+
+  const score = async () => (await client().call('GET', '/api/results')).body.categories.find((c) => c.id === cat.id).nominees.find((n) => n.id === nom.id).votes;
+  assert.equal(await score(), 0, 'pending orders do not count');
+
+  const list = (await a.call('GET', '/api/admin/orders')).body;
+  const row = list.orders.find((x) => x.ref === o.body.ref);
+  assert.equal(row.status, 'pending');
+  assert.equal((await a.call('POST', `/api/admin/orders/${row.id}`, { action: 'approve' })).status, 200);
+  assert.equal((await a.call('POST', `/api/admin/orders/${row.id}`, { action: 'approve' })).status, 409, 'approving twice is refused');
+  assert.equal(await score(), 12);
+
+  const pub = JSON.stringify((await client().call('GET', '/api/results')).body);
+  assert.ok(!pub.includes('"paid"') && !pub.includes('"free"'), 'public results show only the total');
+  const exp = (await a.call('GET', '/api/admin/export.csv')).body;
+  assert.ok(exp.includes('Paid votes'));
+
+  assert.equal((await a.call('POST', `/api/admin/orders/${row.id}`, { action: 'reverse' })).status, 400, 'reversing needs a reason');
+  assert.equal((await a.call('POST', `/api/admin/orders/${row.id}`, { action: 'reverse', note: 'Payment not received' })).status, 200);
+  assert.equal(await score(), 0);
+  const log = (await a.call('GET', '/api/admin/audit')).body;
+  assert.ok(log.some((l) => l.action === 'order.approve') && log.some((l) => l.action === 'order.reverse'));
+
+  const me = (await v.call('GET', '/api/me')).body;
+  assert.equal(me.orders.find((x) => x.ref === o.body.ref).status, 'rejected');
+});
+
+test('a voter can cancel their own pending order, not someone else\'s', async () => {
+  await paidSetup();
+  const v = client(); const w = client();
+  await v.call('POST', '/api/auth/demo', { name: 'paid-2' });
+  await w.call('POST', '/api/auth/demo', { name: 'paid-3' });
+  const cat = (await v.call('GET', '/api/categories/best-choir-of-the-year')).body;
+  const o = (await v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: cat.nominees[0].id, bundle: 'b5', adult: true })).body;
+  assert.equal((await w.call('POST', `/api/orders/${o.ref}/cancel`, {})).status, 409);
+  assert.equal((await v.call('POST', `/api/orders/${o.ref}/cancel`, {})).status, 200);
+  assert.equal((await v.call('POST', `/api/orders/${o.ref}/cancel`, {})).status, 409);
+});
+
+test('at most 3 payments waiting, and 100 paid votes per category per day', async () => {
+  await paidSetup();
+  const v = client();
+  await v.call('POST', '/api/auth/demo', { name: 'paid-4' });
+  const cat = (await v.call('GET', '/api/categories/best-choir-of-the-year')).body;
+  const buy = (bundle) => v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: cat.nominees[0].id, bundle, adult: true });
+  for (let i = 0; i < 3; i++) assert.equal((await buy('b5')).status, 200);
+  assert.equal((await buy('b5')).status, 429);
+  await q("update vote_orders set status = 'approved' where status = 'pending' and category_id = $1", [cat.id]);
+  // 15 used today; two R50 bundles (70) reach 85; a third (105) is over the cap.
+  assert.equal((await buy('b35')).status, 200);
+  assert.equal((await buy('b35')).status, 200);
+  const over = await buy('b35');
+  assert.equal(over.status, 429);
+  assert.match(over.body.error, /15 more votes/);
+});
+
+test('paid orders lock finalist edits for that category', async () => {
+  const a = await adminClient();
+  await a.call('PUT', '/api/admin/settings', { lock_mode: 'locked' });
+  const cat = (await client().call('GET', '/api/categories/best-choir-of-the-year')).body;
+  const r = await a.call('POST', '/api/admin/nominees', { category_id: cat.id, display_name: 'Late Choir' });
+  assert.equal(r.status, 423);
 });

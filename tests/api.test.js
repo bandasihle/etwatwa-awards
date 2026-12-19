@@ -50,12 +50,11 @@ async function adminClient() {
   return a;
 }
 
-test('22 categories with sample finalists; opening time is 17 December; an admin lock holds voting shut', async () => {
+test('a fresh database starts locked with no opening date, so voting never opens by accident', async () => {
   const c = client();
-  assert.equal((await c.call('GET', '/api/state')).body.voting.opensAt, '2026-12-16T22:00:00.000Z');
-  const a = await adminClient();
-  await a.call('PUT', '/api/admin/settings', { lock_mode: 'locked' });
   const s = await c.call('GET', '/api/state');
+  assert.equal(s.body.voting.mode, 'locked');
+  assert.equal(s.body.voting.opensAt, null);
   assert.equal(s.body.voting.phase, 'locked');
   assert.equal(s.body.paid.enabled, false);
   const cats = await c.call('GET', '/api/categories');
@@ -183,6 +182,17 @@ test('CSV import adds finalists and reports skipped rows', async () => {
   assert.equal(r.body.skipped.length, 1);
   const out = await a.call('GET', '/api/admin/export.csv');
   assert.ok(out.body.includes('"\'=cmd()"'), 'formula injection is neutralised in exports');
+});
+
+test('a saved opening date does nothing while an admin lock is on', async () => {
+  const a = await adminClient();
+  const r = await a.call('PUT', '/api/admin/settings', { lock_mode: 'locked', opens_at: '2026-01-01T00:00:00+02:00' });
+  assert.equal(r.body.voting.phase, 'locked');
+  const v = client();
+  await v.call('POST', '/api/auth/demo', { name: 'locked-check' });
+  const cat = (await v.call('GET', '/api/categories/best-dj')).body;
+  assert.equal((await v.call('POST', '/api/vote', { categoryId: cat.id, nomineeId: cat.nominees[0].id })).status, 423);
+  assert.equal((await v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: cat.nominees[0].id, bundle: 'b5', adult: true })).status, 423);
 });
 
 test('closing time after opening; bad settings refused', async () => {

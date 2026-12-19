@@ -285,6 +285,12 @@ h1, h2, h3 { text-wrap: balance; }
 .boost-ask .btn { margin-top: 10px; }
 .sheet .share-lead { margin-top: 20px; }
 
+.find { position: relative; margin: 0 0 12px; }
+.find .i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--t3); pointer-events: none; }
+.find .input { padding-left: 40px; }
+.find-none { margin: 0 0 12px; color: var(--t2); }
+.nom[hidden] { display: none; }
+
 .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 8px 0 64px; }
 .pager a { display: flex; flex-direction: column; gap: 2px; padding: 16px 0; border-top: 2px solid var(--navy); text-decoration: none; color: var(--t1); font-weight: 600; font-size: 16px; }
 .pager a span { font-size: 14px; color: var(--t3); font-weight: 500; display: inline-flex; gap: 4px; align-items: center; }

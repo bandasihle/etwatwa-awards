@@ -5,6 +5,7 @@ const slug = params.get('c') || '';
 const focusId = Number(params.get('f')) || 0;
 let cat;
 let standings = new Map();
+let query = '';
 
 const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd']; const v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 const votesWord = (n) => `${fmtNum(n)} vote${n === 1 ? '' : 's'}`;
@@ -107,9 +108,10 @@ function render() {
     ${notice()}
     ${spotlight()}
     ${myPaid()}
+    ${cat.nominees.length > 20 ? `<div class="find"><label class="sr" for="find">Find a finalist</label>${icon('search', 'sm')}<input class="input" id="find" type="search" placeholder="Find a finalist in ${cat.nominees.length}" autocomplete="off" value="${esc(query)}"></div><p class="find-none" id="find-none" hidden>No finalist matches that name</p>` : ''}
     <ol class="noms">
       ${cat.nominees.length ? cat.nominees.map((n, i) => `
-        <li class="nom${mine === n.id ? ' mine' : mine ? ' dim' : ''}${focusId === n.id ? ' focus' : ''}">
+        <li class="nom${mine === n.id ? ' mine' : mine ? ' dim' : ''}${focusId === n.id ? ' focus' : ''}" data-name="${esc(n.display_name.toLowerCase())}">
           ${ballot(n, i + 1)}
           <div class="info">
             <h3>${esc(n.display_name)}</h3>
@@ -126,6 +128,18 @@ function render() {
       ${cat.prev ? `<a href="/category?c=${encodeURIComponent(cat.prev.slug)}"><span>${icon('left', 'sm')}Previous</span>${esc(cat.prev.name)}</a>` : '<span></span>'}
       ${cat.next ? `<a class="next" href="/category?c=${encodeURIComponent(cat.next.slug)}"><span>Next${icon('right', 'sm')}</span>${esc(cat.next.name)}</a>` : '<span></span>'}
     </nav>`;
+  const find = $('#find');
+  if (find) {
+    const apply = () => {
+      query = find.value;
+      const k = query.trim().toLowerCase();
+      let shown = 0;
+      $('#view').querySelectorAll('.noms .nom').forEach((li) => { const hit = !k || li.dataset.name.includes(k); li.hidden = !hit; shown += hit; });
+      $('#find-none').hidden = shown > 0;
+    };
+    find.addEventListener('input', apply);
+    if (query) apply();
+  }
   $('#view').querySelectorAll('[data-vote]').forEach((b) => b.addEventListener('click', () => {
     const n = cat.nominees.find((x) => x.id === Number(b.dataset.vote));
     startVote(cat, n, refresh);

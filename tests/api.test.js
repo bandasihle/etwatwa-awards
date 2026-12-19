@@ -193,6 +193,12 @@ test('a saved opening date does nothing while an admin lock is on', async () => 
   const cat = (await v.call('GET', '/api/categories/best-dj')).body;
   assert.equal((await v.call('POST', '/api/vote', { categoryId: cat.id, nomineeId: cat.nominees[0].id })).status, 423);
   assert.equal((await v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: cat.nominees[0].id, bundle: 'v10', adult: true })).status, 423);
+  // A manual lock shows no opening date or countdown; an automatic lock does.
+  await a.call('PUT', '/api/admin/settings', { opens_at: '2099-01-01T00:00:00+02:00' });
+  assert.equal((await v.call('GET', '/api/state')).body.voting.opensAt, null);
+  await a.call('PUT', '/api/admin/settings', { lock_mode: 'auto' });
+  assert.ok((await v.call('GET', '/api/state')).body.voting.opensAt);
+  await a.call('PUT', '/api/admin/settings', { lock_mode: 'locked' });
 });
 
 test('closing time after opening; bad settings refused', async () => {

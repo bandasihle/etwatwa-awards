@@ -221,7 +221,7 @@ function showDone(r, category, nominee, onChange) {
     <div class="done">${icon('check')}</div>
     <h2>Your vote is in</h2>
     <p>You voted for <b>${esc(r.nominee)}</b>.${standing ? ` ${esc(standing)}` : ''}</p>
-    ${paid ? `<div class="boost-ask"><b>Want to push ${esc(r.nominee)} further?</b><span>Boost with 12 more votes for R20, or 35 for R50.</span>
+    ${paid ? `<div class="boost-ask"><b>Want to push ${esc(r.nominee)} further?</b><span>Add 10 more votes for R35, up to 100 a day.</span>
       <button class="btn gold block" type="button" id="boost-now">${icon('bolt')}Boost ${esc(r.nominee)} · 18+</button></div>` : ''}
     <p class="share-lead">Ask your friends to vote too.</p>
     <div class="share">
@@ -241,7 +241,7 @@ export const finalistUrl = (category, nominee) => `${location.origin}/category?c
 
 export function shareText(category, nominee) {
   const paid = app.state.paid?.enabled;
-  return `Vote for ${nominee.display_name} in ${category.name} at the ${app.state.event}. One free vote${paid ? ', or boost from R10' : ''}: ${finalistUrl(category, nominee)}`;
+  return `Vote for ${nominee.display_name} in ${category.name} at the ${app.state.event}. One free vote${paid ? ', or boost with 10 votes for R35' : ''}: ${finalistUrl(category, nominee)}`;
 }
 
 // ---------- paid votes (PayShap)
@@ -253,8 +253,6 @@ async function copy(text, btn) {
 }
 
 // Sign in if needed → choose a bundle and confirm 18+ → order with a reference → payment details.
-const BUNDLE_NAMES = { b5: 'Support', b12: 'Boost', b35: 'Super Boost' };
-
 export async function buyVotes(category, nominee, onChange) {
   const paid = app.state.paid;
   if (!paid?.enabled) return;
@@ -269,7 +267,7 @@ export async function buyVotes(category, nominee, onChange) {
     ${category.standing?.(nominee.id) ? `<p class="standing">${icon('trophy', 'sm')}${esc(category.standing(nominee.id))}</p>` : ''}
     <form id="buy-form">
       <fieldset class="bundles"><legend>Choose your boost</legend>
-        ${paid.bundles.map((b, i) => `<label class="bundle"><input type="radio" name="bundle" value="${esc(b.key)}" ${i === 1 ? 'checked' : ''}>${b.key === 'b35' ? '<span class="b-tag">Best value</span>' : ''}<span class="b-name">${esc(BUNDLE_NAMES[b.key] || '')}</span><span class="b-votes">${b.votes} votes</span><span class="b-price">${rand(b.rand)}</span></label>`).join('')}
+        ${paid.bundles.map((b, i) => `<label class="bundle"><input type="radio" name="bundle" value="${esc(b.key)}" ${i === 0 ? 'checked' : ''}>${b.onceOff ? '<span class="b-tag">Once-off</span>' : ''}<span class="b-votes">${b.votes} votes</span><span class="b-price">${rand(b.rand)}</span></label>`).join('')}
       </fieldset>
       <label class="check"><input type="checkbox" name="adult" required><span>I'm 18 or older and I accept the <a href="/rules#paid" target="_blank" rel="noopener">boost rules</a></span></label>
       <p class="err" id="buy-err" hidden></p>

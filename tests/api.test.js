@@ -192,7 +192,7 @@ test('a saved opening date does nothing while an admin lock is on', async () => 
   await v.call('POST', '/api/auth/demo', { name: 'locked-check' });
   const cat = (await v.call('GET', '/api/categories/best-dj')).body;
   assert.equal((await v.call('POST', '/api/vote', { categoryId: cat.id, nomineeId: cat.nominees[0].id })).status, 423);
-  assert.equal((await v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: cat.nominees[0].id, bundle: 'b5', adult: true })).status, 423);
+  assert.equal((await v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: cat.nominees[0].id, bundle: 'v10', adult: true })).status, 423);
 });
 
 test('closing time after opening; bad settings refused', async () => {
@@ -230,17 +230,17 @@ test('paid votes need a ShapID before they can be switched on, and stay off whil
 test('an order gets a reference; votes count only after an admin approves it', async () => {
   const a = await paidSetup();
   const v = client();
-  assert.equal((await v.call('POST', '/api/orders', { categoryId: 1, nomineeId: 1, bundle: 'b12', adult: true })).status, 401);
+  assert.equal((await v.call('POST', '/api/orders', { categoryId: 1, nomineeId: 1, bundle: 'v20', adult: true })).status, 401);
   await v.call('POST', '/api/auth/demo', { name: 'paid-1' });
   const cat = (await v.call('GET', '/api/categories/best-choir-of-the-year')).body;
   const nom = cat.nominees[2];
-  assert.equal((await v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: nom.id, bundle: 'b12' })).status, 400, '18+ tick is required');
+  assert.equal((await v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: nom.id, bundle: 'v20' })).status, 400, '18+ tick is required');
   assert.equal((await v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: nom.id, bundle: 'free', adult: true })).status, 400);
-  const o = await v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: nom.id, bundle: 'b12', adult: true, amount: 1 });
+  const o = await v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: nom.id, bundle: 'v20', adult: true, amount: 1 });
   assert.equal(o.status, 200);
   assert.match(o.body.ref, /^ET[2-9A-HJKMNP-Z]{6}$/);
-  assert.equal(o.body.amount, 20, 'price comes from the server, not the browser');
-  assert.equal(o.body.votes, 12);
+  assert.equal(o.body.amount, 70, 'price comes from the server, not the browser');
+  assert.equal(o.body.votes, 20);
   assert.equal(o.body.payshapId, '0825550123@testbank');
 
   const score = async () => (await client().call('GET', '/api/results')).body.categories.find((c) => c.id === cat.id).nominees.find((n) => n.id === nom.id).votes;
@@ -251,7 +251,7 @@ test('an order gets a reference; votes count only after an admin approves it', a
   assert.equal(row.status, 'pending');
   assert.equal((await a.call('POST', `/api/admin/orders/${row.id}`, { action: 'approve' })).status, 200);
   assert.equal((await a.call('POST', `/api/admin/orders/${row.id}`, { action: 'approve' })).status, 409, 'approving twice is refused');
-  assert.equal(await score(), 12);
+  assert.equal(await score(), 20);
 
   const pub = JSON.stringify((await client().call('GET', '/api/results')).body);
   assert.ok(!pub.includes('"paid"') && !pub.includes('"free"'), 'public results show only the total');
@@ -274,7 +274,7 @@ test('a voter can cancel their own pending order, not someone else\'s', async ()
   await v.call('POST', '/api/auth/demo', { name: 'paid-2' });
   await w.call('POST', '/api/auth/demo', { name: 'paid-3' });
   const cat = (await v.call('GET', '/api/categories/best-choir-of-the-year')).body;
-  const o = (await v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: cat.nominees[0].id, bundle: 'b5', adult: true })).body;
+  const o = (await v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: cat.nominees[0].id, bundle: 'v10', adult: true })).body;
   assert.equal((await w.call('POST', `/api/orders/${o.ref}/cancel`, {})).status, 409);
   assert.equal((await v.call('POST', `/api/orders/${o.ref}/cancel`, {})).status, 200);
   assert.equal((await v.call('POST', `/api/orders/${o.ref}/cancel`, {})).status, 409);
@@ -286,15 +286,20 @@ test('at most 3 payments waiting, and 100 paid votes per category per day', asyn
   await v.call('POST', '/api/auth/demo', { name: 'paid-4' });
   const cat = (await v.call('GET', '/api/categories/best-choir-of-the-year')).body;
   const buy = (bundle) => v.call('POST', '/api/orders', { categoryId: cat.id, nomineeId: cat.nominees[0].id, bundle, adult: true });
-  for (let i = 0; i < 3; i++) assert.equal((await buy('b5')).status, 200);
-  assert.equal((await buy('b5')).status, 429);
+  for (let i = 0; i < 3; i++) assert.equal((await buy('v10')).status, 200);
+  assert.equal((await buy('v10')).status, 429);
   await q("update vote_orders set status = 'approved' where status = 'pending' and category_id = $1", [cat.id]);
-  // 15 used today; two R50 bundles (70) reach 85; a third (105) is over the cap.
-  assert.equal((await buy('b35')).status, 200);
-  assert.equal((await buy('b35')).status, 200);
-  const over = await buy('b35');
+  // 30 used today; 50 more reaches 80; another 30 (110) is over the daily 100.
+  assert.equal((await buy('v50')).status, 200);
+  const over = await buy('v30');
   assert.equal(over.status, 429);
-  assert.match(over.body.error, /15 more votes/);
+  assert.match(over.body.error, /20 more votes/);
+  // The once-off 200 sits outside the daily cap, but only once per category.
+  assert.equal((await buy('v200')).status, 200);
+  await q("update vote_orders set status = 'approved' where status = 'pending' and category_id = $1", [cat.id]);
+  const again = await buy('v200');
+  assert.equal(again.status, 429);
+  assert.match(again.body.error, /once-off/);
 });
 
 test('paid orders lock finalist edits for that category', async () => {

@@ -90,7 +90,7 @@ function spotlight() {
     ${st ? `<p class="standing">${icon('trophy', 'sm')}${esc(st)}</p>` : ''}
     <div class="spot-acts">
       ${canVote ? `<button class="btn navy" type="button" data-vote="${n.id}">Vote free</button>` : ''}
-      ${paid ? `<button class="btn gold" type="button" data-buy="${n.id}">${icon('bolt', 'sm')}Boost from R10</button>` : ''}
+      ${paid ? `<button class="btn gold" type="button" data-buy="${n.id}">${icon('bolt', 'sm')}Boost from R35</button>` : ''}
       <a class="btn line" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(shareText(cat, n))}">${icon('chat', 'sm')}Share on WhatsApp</a>
     </div>
   </section>`;

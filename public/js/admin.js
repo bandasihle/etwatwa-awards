@@ -173,6 +173,7 @@ let openCats = new Set();
 async function vFinalists(main) {
   const [cats, st] = await Promise.all([api('/api/admin/categories'), api('/api/admin/settings')]);
   const lockedAll = st.voting.open;
+  S.settings = st.settings;
   main.innerHTML = `${head('02', 'Categories and finalists',
     `<button class="btn line sm" id="imp" ${lockedAll ? 'disabled' : ''}>${icon('upload', 'sm')}Import CSV</button><button class="btn navy sm" id="addcat" ${lockedAll ? 'disabled' : ''}>${icon('plus', 'sm')}Add category</button>`)}
     ${lockedAll ? `<div class="banner">${icon('lock')}<span>You can't edit finalists while voting is open.</span></div>` : ''}
@@ -193,10 +194,19 @@ async function vFinalists(main) {
       if (act === 'vis') { await api(`/api/admin/categories/${id}`, { method: 'PATCH', body: { visible: !cat.visible } }); toast(cat.visible ? 'Hidden from voters' : 'Visible to voters'); reload(); }
       if (act === 'del-cat') confirmSheet(`Delete ${cat.name}?`, "You'll remove its finalists too.", 'Delete category', async () => { await api(`/api/admin/categories/${id}`, { method: 'DELETE' }); openCats.delete(id); reload(); });
       if (act === 'add-nom') nomineeSheet(cat, null, reload);
+      if (act === 'copy-link') { const nm = cat.nominees.find((x) => String(x.id) === id); try { await navigator.clipboard.writeText(finalistMessage(cat, nm)); toast(`Copied ${nm.display_name}'s link and message`); } catch { toast(finalistLink(cat, nm)); } }
       if (act === 'edit-nom') nomineeSheet(cat, cat.nominees.find((n) => String(n.id) === id), reload);
       if (act === 'del-nom') { const n = cat.nominees.find((x) => String(x.id) === id); confirmSheet(`Remove ${n.display_name}?`, `You'll remove them from ${cat.name}.`, 'Remove finalist', async () => { await api(`/api/admin/nominees/${id}`, { method: 'DELETE' }); reload(); }); }
     } catch (x) { toast(x.message); }
   }));
+}
+
+// Each finalist gets their own link to campaign with. If we have their number, WhatsApp opens straight to them.
+const finalistLink = (c, nm) => `${location.origin}/category?c=${encodeURIComponent(c.slug)}&f=${nm.id}`;
+const waNumber = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.startsWith('0') ? `27${d.slice(1)}` : d; };
+function finalistMessage(c, nm) {
+  const paid = S.settings?.paid_mode === 'on';
+  return `Hi ${nm.display_name}, congratulations on being a finalist for ${c.name} at the Etwatwa TV Entertainment Awards! Here is your own voting link. Share it with your fans: they get one free vote${paid ? ', and can boost you from R10' : ''}. ${finalistLink(c, nm)}`;
 }
 
 function catBlock(c, i, n, lockedAll) {
@@ -220,6 +230,8 @@ function catBlock(c, i, n, lockedAll) {
       </div>
       <div>
         ${c.nominees.map((nm, ni) => `<div class="nom-row">${ballot(nm, ni + 1, 40)}<div class="info"><b>${esc(nm.display_name)}</b><span>${esc(nm.tagline || 'No description')}${nm.phone ? ` · ${esc(nm.phone.replace(/\d(?=\d{3})/g, '•'))}` : ''}</span></div>
+          ${nm.phone ? `<a class="icon-btn" title="Send ${esc(nm.display_name)} their link on WhatsApp" aria-label="Send ${esc(nm.display_name)} their link on WhatsApp" target="_blank" rel="noopener" href="https://wa.me/${waNumber(nm.phone)}?text=${encodeURIComponent(finalistMessage(c, nm))}">${icon('chat', 'sm')}</a>` : ''}
+          <button class="icon-btn" title="Copy ${esc(nm.display_name)}'s link" aria-label="Copy ${esc(nm.display_name)}'s link" data-act="copy-link" data-cat="${c.id}" data-id="${nm.id}">${icon('link', 'sm')}</button>
           <button class="icon-btn" title="Edit" data-act="edit-nom" data-cat="${c.id}" data-id="${nm.id}" ${locked ? 'disabled' : ''}>${icon('pencil', 'sm')}</button>
           <button class="icon-btn danger" title="Remove" data-act="del-nom" data-cat="${c.id}" data-id="${nm.id}" ${locked ? 'disabled' : ''}>${icon('trash', 'sm')}</button></div>`).join('') || '<p class="hint">No finalists yet</p>'}
       </div>
@@ -439,7 +451,7 @@ async function logo() {
 }
 const x = (s) => esc(s);
 
-function graphicSvg({ mode, cat, event, voting, logoUrl, fontSrc }) {
+function graphicSvg({ mode, cat, event, voting, logoUrl, fontSrc, paid = false }) {
   const W = 1080;
   const all = cat.nominees;
   const list = mode === 'leaders' ? all.slice(0, 5) : all.slice(0, 20);
@@ -480,7 +492,7 @@ function graphicSvg({ mode, cat, event, voting, logoUrl, fontSrc }) {
   const when = voting.phase === 'open' ? (voting.closesAt ? `Vote now · closes ${day(voting.closesAt)}` : 'Voting is open now')
     : voting.phase === 'closed' ? 'Voting has closed'
       : voting.opensAt && new Date(voting.opensAt) > new Date(voting.now) ? `Voting opens ${day(voting.opensAt)}` : 'Voting opens soon';
-  const foot = mode === 'leaders' ? 'Vote free · one vote per category' : extra > 0 ? `And ${extra} more on the voting site` : when;
+  const foot = mode === 'leaders' ? (paid ? 'Vote free · boost from R10' : 'Vote free · one vote per category') : extra > 0 ? `And ${extra} more on the voting site` : (paid && voting.phase === 'open' ? 'Vote free or boost your favourite from R10' : when);
   return `<svg class="eg" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${W}" viewBox="0 0 ${W} ${W}">
     <defs><style>@font-face{font-family:A;src:url(${fontSrc}) format('woff2');font-weight:100 900;font-stretch:62% 125%}.eg text{font-family:A,sans-serif}</style></defs>
     <rect width="${W}" height="${W}" fill="#0b1530"/>
@@ -513,7 +525,7 @@ async function vGraphics(main) {
     const id = Number($('#gcat').value);
     const mode = $('#gmode').value;
     const cat = mode === 'leaders' ? resById.get(id) : cats.find((c) => c.id === id);
-    svg = graphicSvg({ mode, cat: cat || { name: '', nominees: [] }, event: o.settings.event_name, voting: o.voting, logoUrl, fontSrc });
+    svg = graphicSvg({ mode, cat: cat || { name: '', nominees: [] }, event: o.settings.event_name, voting: o.voting, logoUrl, fontSrc, paid: o.settings.paid_mode === 'on' && Boolean(o.settings.payshap_id) });
     $('#gprev').innerHTML = svg;
   };
   $('#gcat').addEventListener('change', draw);

@@ -202,7 +202,7 @@ export async function startVote(category, nominee, onVoted) {
     try {
       const r = await api('/api/vote', { method: 'POST', body: { categoryId: category.id, nomineeId: nominee.id, turnstileToken: tsToken } });
       app.me.votes[category.id] = nominee.id;
-      showDone(r, category);
+      showDone(r, category, nominee, onVoted);
       onVoted?.();
     } catch (e) {
       if (e.status === 409) { app.me = await api('/api/me'); onVoted?.(); }
@@ -212,13 +212,18 @@ export async function startVote(category, nominee, onVoted) {
   });
 }
 
-function showDone(r, category) {
-  const url = `${location.origin}/category?c=${encodeURIComponent(category.slug)}`;
-  const msg = `I just voted in ${r.category} at the ${app.state.event}. Cast your free vote here: ${url}`;
+function showDone(r, category, nominee, onChange) {
+  const url = finalistUrl(category, nominee);
+  const msg = `I just voted for ${r.nominee} in ${r.category} at the ${app.state.event}. Vote free here: ${url}`;
+  const paid = app.state.paid?.enabled;
+  const standing = category.standing?.(nominee.id) || '';
   const sheet = openSheet(`
     <div class="done">${icon('check')}</div>
     <h2>Your vote is in</h2>
-    <p>You voted for <b>${esc(r.nominee)}</b>. Ask your friends to vote too.</p>
+    <p>You voted for <b>${esc(r.nominee)}</b>.${standing ? ` ${esc(standing)}` : ''}</p>
+    ${paid ? `<div class="boost-ask"><b>Want to push ${esc(r.nominee)} further?</b><span>Boost with 12 more votes for R20, or 35 for R50.</span>
+      <button class="btn gold block" type="button" id="boost-now">${icon('bolt')}Boost ${esc(r.nominee)} · 18+</button></div>` : ''}
+    <p class="share-lead">Ask your friends to vote too.</p>
     <div class="share">
       <a class="btn line" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">${icon('chat')}WhatsApp</a>
       <a class="btn line" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}">${icon('share')}Facebook</a>
@@ -227,7 +232,16 @@ function showDone(r, category) {
       ${category.next ? `<a class="btn navy block" href="/category?c=${encodeURIComponent(category.next.slug)}">Next: ${esc(category.next.name)}${icon('arrowRight')}</a>` : '<a class="btn navy block" href="/">Back to all categories</a>'}
       <button class="btn ghost block" type="button" data-close>Close</button>
     </div>`);
+  sheet.querySelector('#boost-now')?.addEventListener('click', () => buyVotes(category, nominee, onChange));
   return sheet;
+}
+
+// A link straight to one finalist: opens their category with them highlighted.
+export const finalistUrl = (category, nominee) => `${location.origin}/category?c=${encodeURIComponent(category.slug)}&f=${nominee.id}`;
+
+export function shareText(category, nominee) {
+  const paid = app.state.paid?.enabled;
+  return `Vote for ${nominee.display_name} in ${category.name} at the ${app.state.event}. One free vote${paid ? ', or boost from R10' : ''}: ${finalistUrl(category, nominee)}`;
 }
 
 // ---------- paid votes (PayShap)
@@ -239,22 +253,25 @@ async function copy(text, btn) {
 }
 
 // Sign in if needed → choose a bundle and confirm 18+ → order with a reference → payment details.
+const BUNDLE_NAMES = { b5: 'Support', b12: 'Boost', b35: 'Super Boost' };
+
 export async function buyVotes(category, nominee, onChange) {
   const paid = app.state.paid;
   if (!paid?.enabled) return;
   if (!app.me.signedIn) {
-    const ok = await signIn(`Sign in to buy votes for ${nominee.display_name}`);
+    const ok = await signIn(`Sign in to boost ${nominee.display_name}`);
     if (!ok) return;
     onChange?.();
   }
   const sheet = openSheet(`
-    <h2>Buy votes</h2>
+    <h2>Boost ${esc(nominee.display_name)}</h2>
     <div class="pick">${ballot(nominee, category.nominees.findIndex((x) => x.id === nominee.id) + 1, 48)}<div><small>${esc(category.name)}</small><b>${esc(nominee.display_name)}</b></div></div>
+    ${category.standing?.(nominee.id) ? `<p class="standing">${icon('trophy', 'sm')}${esc(category.standing(nominee.id))}</p>` : ''}
     <form id="buy-form">
-      <fieldset class="bundles"><legend>Choose a bundle</legend>
-        ${paid.bundles.map((b, i) => `<label class="bundle"><input type="radio" name="bundle" value="${esc(b.key)}" ${i === 1 ? 'checked' : ''}><span class="b-votes">${b.votes} votes</span><span class="b-price">${rand(b.rand)}</span></label>`).join('')}
+      <fieldset class="bundles"><legend>Choose your boost</legend>
+        ${paid.bundles.map((b, i) => `<label class="bundle"><input type="radio" name="bundle" value="${esc(b.key)}" ${i === 1 ? 'checked' : ''}>${b.key === 'b35' ? '<span class="b-tag">Best value</span>' : ''}<span class="b-name">${esc(BUNDLE_NAMES[b.key] || '')}</span><span class="b-votes">${b.votes} votes</span><span class="b-price">${rand(b.rand)}</span></label>`).join('')}
       </fieldset>
-      <label class="check"><input type="checkbox" name="adult" required><span>I'm 18 or older and I accept the <a href="/rules#paid" target="_blank" rel="noopener">paid vote rules</a></span></label>
+      <label class="check"><input type="checkbox" name="adult" required><span>I'm 18 or older and I accept the <a href="/rules#paid" target="_blank" rel="noopener">boost rules</a></span></label>
       <p class="err" id="buy-err" hidden></p>
       <div class="actions">
         <button class="btn gold block" type="submit">Get payment details</button>
@@ -280,7 +297,7 @@ export function showPayment(o, onChange) {
   const amount = o.amount ?? o.amount_cents / 100;
   const sheet = openSheet(`
     <h2>Pay ${rand(amount)} with PayShap</h2>
-    <p>Your ${o.votes} votes for <b>${esc(o.nominee)}</b> count once Etwatwa TV sees your payment.</p>
+    <p>Your boost of ${o.votes} votes for <b>${esc(o.nominee)}</b> counts once Etwatwa TV sees your payment.</p>
     <dl class="paybox">
       <div><dt>Pay to ShapID</dt><dd><b>${esc(payshapId)}</b><button class="btn line sm" type="button" data-copy="${esc(payshapId)}">${icon('copy', 'sm')}Copy</button></dd></div>
       ${payshapName ? `<div><dt>Account name</dt><dd><b>${esc(payshapName)}</b></dd></div>` : ''}

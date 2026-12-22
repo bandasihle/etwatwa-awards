@@ -213,24 +213,28 @@ test('forged session cookie is ignored', async () => {
   assert.equal((await r.json()).signedIn, false);
 });
 
-// ---------- paid votes (PayShap, approved by an admin)
+// ---------- paid votes (EFT, approved by an admin)
+const BANK = { bank_name: 'Testbank', bank_holder: 'Etwatwa TV', bank_account: '1234567890', bank_branch: '123456' };
 async function paidSetup() {
   resetLimits();
   const a = await adminClient();
-  const r = await a.call('PUT', '/api/admin/settings', { lock_mode: 'open', results_visibility: 'live', paid_mode: 'on', payshap_id: '0825550123@testbank', payshap_name: 'Etwatwa TV' });
+  const r = await a.call('PUT', '/api/admin/settings', { lock_mode: 'open', results_visibility: 'live', paid_mode: 'on', ...BANK });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   return a;
 }
 
-test('paid votes need a ShapID before they can be switched on, and stay off while voting is locked', async () => {
+test('paid votes need full bank details before they can be switched on, and stay off while voting is locked', async () => {
   const a = await adminClient();
-  await a.call('PUT', '/api/admin/settings', { paid_mode: 'off', payshap_id: '' });
+  await a.call('PUT', '/api/admin/settings', { paid_mode: 'off', bank_name: '', bank_holder: '', bank_account: '', bank_branch: '' });
   assert.equal((await a.call('PUT', '/api/admin/settings', { paid_mode: 'on' })).status, 400);
-  assert.equal((await a.call('PUT', '/api/admin/settings', { payshap_id: 'bad id<script>' })).status, 400);
-  await a.call('PUT', '/api/admin/settings', { lock_mode: 'locked', paid_mode: 'on', payshap_id: '0825550123@testbank' });
+  assert.equal((await a.call('PUT', '/api/admin/settings', { ...BANK, bank_branch: '', paid_mode: 'on' })).status, 400, 'a missing branch code blocks it');
+  assert.equal((await a.call('PUT', '/api/admin/settings', { bank_account: '12<script>' })).status, 400);
+  assert.equal((await a.call('PUT', '/api/admin/settings', { bank_branch: '12' })).status, 400);
+  await a.call('PUT', '/api/admin/settings', { lock_mode: 'locked', paid_mode: 'on', ...BANK, bank_account: '123 456 7890' });
   const st = (await client().call('GET', '/api/state')).body;
   assert.equal(st.paid.enabled, false);
-  assert.equal(st.paid.payshapId, '', 'ShapID is not shown while paid votes are off');
+  assert.equal(st.paid.account, null, 'bank details are not shown while paid votes are off');
+  assert.equal((await a.call('GET', '/api/admin/settings')).body.settings.bank_account, '1234567890', 'spaces are stripped');
 });
 
 test('an order gets a reference; votes count only after an admin approves it', async () => {
@@ -247,7 +251,7 @@ test('an order gets a reference; votes count only after an admin approves it', a
   assert.match(o.body.ref, /^ET[2-9A-HJKMNP-Z]{6}$/);
   assert.equal(o.body.amount, 70, 'price comes from the server, not the browser');
   assert.equal(o.body.votes, 20);
-  assert.equal(o.body.payshapId, '0825550123@testbank');
+  assert.deepEqual(o.body.account, { bank: 'Testbank', holder: 'Etwatwa TV', number: '1234567890', type: '', branch: '123456' });
 
   const score = async () => (await client().call('GET', '/api/results')).body.categories.find((c) => c.id === cat.id).nominees.find((n) => n.id === nom.id).votes;
   assert.equal(await score(), 0, 'pending orders do not count');

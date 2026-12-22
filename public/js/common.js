@@ -244,7 +244,7 @@ export function shareText(category, nominee) {
   return `Vote for ${nominee.display_name} in ${category.name} at the ${app.state.event}. One free vote${paid ? ', or boost with 10 votes for R35' : ''}: ${finalistUrl(category, nominee)}`;
 }
 
-// ---------- paid votes (PayShap)
+// ---------- paid votes (EFT)
 export const rand = (n) => `R${new Intl.NumberFormat('en-ZA', { maximumFractionDigits: 2 }).format(n)}`;
 
 async function copy(text, btn) {
@@ -290,22 +290,25 @@ export async function buyVotes(category, nominee, onChange) {
 }
 
 export function showPayment(o, onChange) {
-  const payshapId = o.payshapId || app.state.paid?.payshapId || '';
-  const payshapName = o.payshapName || app.state.paid?.payshapName || '';
+  const acc = o.account || app.state.paid?.account;
+  if (!acc) { toast("Boosts aren't open right now"); return; }
   const amount = o.amount ?? o.amount_cents / 100;
   const sheet = openSheet(`
-    <h2>Pay ${rand(amount)} with PayShap</h2>
-    <p>Your boost of ${o.votes} votes for <b>${esc(o.nominee)}</b> counts once Etwatwa TV sees your payment.</p>
+    <h2>Pay ${rand(amount)} by EFT</h2>
+    <p>Your boost of ${o.votes} votes for <b>${esc(o.nominee)}</b> counts once Etwatwa TV sees your payment. An EFT from another bank can take a day or more to arrive.</p>
     <dl class="paybox">
-      <div><dt>Pay to ShapID</dt><dd><b>${esc(payshapId)}</b><button class="btn line sm" type="button" data-copy="${esc(payshapId)}">${icon('copy', 'sm')}Copy</button></dd></div>
-      ${payshapName ? `<div><dt>Account name</dt><dd><b>${esc(payshapName)}</b></dd></div>` : ''}
+      <div><dt>Bank</dt><dd><b>${esc(acc.bank)}</b></dd></div>
+      <div><dt>Account name</dt><dd><b>${esc(acc.holder)}</b></dd></div>
+      <div><dt>Account number</dt><dd><b>${esc(acc.number)}</b><button class="btn line sm" type="button" data-copy="${esc(acc.number)}">${icon('copy', 'sm')}Copy</button></dd></div>
+      ${acc.type ? `<div><dt>Account type</dt><dd><b>${esc(acc.type)}</b></dd></div>` : ''}
+      <div><dt>Branch code</dt><dd><b>${esc(acc.branch)}</b></dd></div>
       <div><dt>Amount</dt><dd><b>${rand(amount)}</b></dd></div>
       <div class="ref"><dt>Reference</dt><dd><b>${esc(o.ref)}</b><button class="btn line sm" type="button" data-copy="${esc(o.ref)}">${icon('copy', 'sm')}Copy</button></dd></div>
     </dl>
     <ol class="paysteps">
-      <li>Open your banking app and choose <b>PayShap</b>.</li>
-      <li>Pay <b>${rand(amount)}</b> to the ShapID above.</li>
-      <li>Type the reference <b>${esc(o.ref)}</b> exactly. Without it we can't match your payment.</li>
+      <li>Open your banking app and add the account above as a new beneficiary.</li>
+      <li>Pay <b>${rand(amount)}</b> into that account.</li>
+      <li>Use <b>${esc(o.ref)}</b> as the reference, exactly as shown. Without it we can't match your payment.</li>
     </ol>
     <div class="actions">
       <button class="btn navy block" type="button" data-close>I've paid</button>

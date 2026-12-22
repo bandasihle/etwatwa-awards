@@ -374,7 +374,7 @@ async function vVotes(main, filter = {}) {
   main.querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', () => reasonSheet(b.dataset.restore, true)));
 }
 
-// ---------------- payments (PayShap, matched by hand in the bank app)
+// ---------------- payments (EFT, matched by hand in the bank app)
 const PAY_TABS = [['pending', 'Waiting'], ['approved', 'Counted'], ['rejected', 'Not counted'], ['cancelled', 'Cancelled by voter']];
 
 async function vPayments(main, filter = { status: 'pending' }) {
@@ -390,7 +390,7 @@ async function vPayments(main, filter = { status: 'pending' }) {
   };
   const pill = { pending: '<span class="pill gold">Waiting</span>', approved: '<span class="pill ok">Counted</span>', rejected: '<span class="pill bad">Not counted</span>', cancelled: '<span class="pill">Cancelled</span>' };
   main.innerHTML = `${head('05', 'Payments')}
-    ${s.paid_mode === 'on' ? '' : `<div class="lockcard"><div><div class="st">${icon('lock')}Paid votes are off</div><p>Voters only see the free vote. Switch paid votes on in the PayShap settings below.</p></div></div>`}
+    ${s.paid_mode === 'on' ? '' : `<div class="lockcard"><div><div class="st">${icon('lock')}Paid votes are off</div><p>Voters only see the free vote. Switch paid votes on in the bank account settings below.</p></div></div>`}
     <div class="panel"><div class="panel-head"><div><h2>${searching ? `Search: ${esc(filter.ref)}` : 'Payments'}</h2></div>
       <form class="row-tools" id="refsearch"><input class="input sm" name="ref" placeholder="Reference, e.g. ET7K3Q9A" value="${esc(filter.ref || '')}" maxlength="12" autocomplete="off" aria-label="Search by reference"><button class="btn line sm" type="submit">${icon('search', 'sm')}Find</button></form></div>
       <div class="tabs" role="tablist">${PAY_TABS.map(([k, l]) => `<button type="button" role="tab" class="tab" data-tab="${k}" aria-selected="${!searching && filter.status === k}">${esc(l)}<span>${fmtNum(r.counts[k] || 0)}</span></button>`).join('')}</div>
@@ -400,16 +400,19 @@ async function vPayments(main, filter = { status: 'pending' }) {
         <td class="c-act"><div class="row-tools">${actions(o)}</div></td></tr>`).join('') || `<tr><td colspan="8" class="hint">${searching ? 'No payment with that reference' : 'Nothing here'}</td></tr>`}
       </tbody></table></div>
     </div>
-    <form class="panel" id="payf"><h2>PayShap settings</h2>
+    <form class="panel" id="payf"><h2>Bank account for boosts</h2>
       <div class="modes two mt16">
         <label class="mode"><input type="radio" name="paid_mode" value="off" ${s.paid_mode !== 'on' ? 'checked' : ''}><b>${icon('lock', 'sm')}Paid votes off</b></label>
         <label class="mode"><input type="radio" name="paid_mode" value="on" ${s.paid_mode === 'on' ? 'checked' : ''}><b>${icon('wallet', 'sm')}Paid votes on</b></label>
       </div>
       <div class="form-grid two mt16">
-        ${fld('payshap_id', 'ShapID voters pay to', s.payshap_id, { max: 60, placeholder: '0821234567@bank' })}
-        ${fld('payshap_name', 'Account name voters will see', s.payshap_name, { max: 60, placeholder: 'Etwatwa TV' })}
+        ${fld('bank_name', 'Bank', s.bank_name, { max: 40 })}
+        ${fld('bank_holder', 'Account name', s.bank_holder, { max: 60 })}
+        ${fld('bank_account', 'Account number', s.bank_account, { max: 30 })}
+        ${fld('bank_branch', 'Branch code', s.bank_branch, { max: 12 })}
+        ${fld('bank_type', 'Account type (optional)', s.bank_type, { max: 30 })}
       </div>
-      <div class="save-bar"><button class="btn navy" type="submit">Save PayShap settings</button><span class="err" id="perr" hidden></span></div>
+      <div class="save-bar"><button class="btn navy" type="submit">Save bank account</button><span class="err" id="perr" hidden></span></div>
     </form>`;
   setActive();
   const again = () => vPayments(main, filter);
@@ -525,7 +528,7 @@ async function vGraphics(main) {
     const id = Number($('#gcat').value);
     const mode = $('#gmode').value;
     const cat = mode === 'leaders' ? resById.get(id) : cats.find((c) => c.id === id);
-    svg = graphicSvg({ mode, cat: cat || { name: '', nominees: [] }, event: o.settings.event_name, voting: o.voting, logoUrl, fontSrc, paid: o.settings.paid_mode === 'on' && Boolean(o.settings.payshap_id) });
+    svg = graphicSvg({ mode, cat: cat || { name: '', nominees: [] }, event: o.settings.event_name, voting: o.voting, logoUrl, fontSrc, paid: o.settings.paid_mode === 'on' && Boolean(o.settings.bank_account) });
     $('#gprev').innerHTML = svg;
   };
   $('#gcat').addEventListener('change', draw);
